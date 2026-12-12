@@ -1,2 +1,124 @@
-# ANetPRISM
-BBS Door Game - The Hueless King has drunk the color out of the world. Match gems to wake their light and turn it on the creatures guarding each gray region, one battle at a time.
+# ANetPRISM 1.0.7
+
+A match-three duel RPG door game for BBS systems, by StingRay of A-Net
+Online BBS.
+
+The Hueless King has drunk the color out of the world. You are a
+Prismwright: match gems to wake their light, and turn it on the creatures
+that guard each gray region until the Ember Wastes, Tidemere, the Verdant
+Hollow, the Sunspire and the Violet Reach shine again and only the Pale
+Citadel is left.
+
+ANetPRISM is a native C door built on OpenDoors. It runs on any BBS that
+writes a DOOR32.SYS (or another standard drop file), on Linux, Raspberry Pi
+and Windows.
+
+- **Gem battles.** Six gems, six jobs: Rubies attack, Sapphires shield,
+  Emeralds heal, Topaz fuels spells, Amethyst charges the Prism Burst and
+  Diamonds pay for upgrades. Cascades multiply everything. Four in a row
+  makes a Flare, an L or T a Nova, five a Prism that clears a whole color.
+- **Enemies that think ahead.** Every enemy shows its next move and a
+  countdown: heavy blows, gloom stones that choke the board, frost that
+  locks gems, spark drains, wards, recoloring. Plan your shield.
+- **Story mode.** Eleven battles across six regions, each with its own
+  hand-drawn portrait, a world map that turns from gray to color as you
+  win it back, a new spell for every region restored, a camp to spend
+  your shards at, an ending, and Prism+ (New Game+) after it.
+- **The Daily Prism.** One puzzle a day, the same board and the same twist
+  for every caller on every A-Net board: 30 moves for the best score, and
+  your first run is the one that counts.
+- **The Gauntlet.** Endless waves, health carried between them, a shrine
+  blessing every third wave. How far can you get?
+- **Graphics in CP437 half-blocks**: gems with a different silhouette per
+  color, animated swaps, falls, flashes, sparkles and damage numbers.
+- **Mouse play in SyncTERM**: click two gems or drag one onto its
+  neighbour; click spells and buttons. Everything also works from the
+  keyboard on any ANSI terminal.
+- **Sound and music in SyncTERM**: synthesized sound effects (SyncTERM
+  1.10 and later) and three original MIDI pieces - title, battle and boss
+  themes (SyncTERM 2.0). Nothing is sent to terminals that can't play it.
+- **The A-Net lobby built in**: press C anywhere to chat with players of
+  every A-Net door on every board, and see the newest lobby line on a
+  ticker while you play.
+- **InterBBS scores** through the A-Net Score Hub: career, today's Daily
+  Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.0.7
+
+- **No more stray "7" after leaving the door.** When the music stops,
+  SyncTERM answers a moment later with an audio status report. The door
+  used to be gone by then, so the BBS's menu read the report as typed keys,
+  and its "7" could start another door. The door now waits for that report
+  (at most about a second and a half) before it exits.
+- **The title screen no longer quits on half a report.** When a BBS
+  relayed a terminal report in two pieces, its leading ESC could arrive
+  alone and read as Esc, which quit from the title. The door now waits
+  longer for the rest of a sequence and drops a late remainder, and Esc
+  at the title asks "Leave ANetPRISM?" first. Q still quits at once.
+
+## What's new in 1.0.6
+
+- Setup notes only: on **Mystic for Linux**, run the door with `DD` (Exec
+  external program) and a DOOR.SYS drop file:
+  `/path/to/anetprism/anetprism -D %PDOOR.SYS`. Mystic's DOOR32.SYS doesn't
+  work with doors on Linux. The game itself is unchanged from 1.0.5.
+- Each archive now has its FILE_ID.DIZ at the top level, where BBS
+  file-area tools look for it, and each one names the system it's for.
+
+## What's new in 1.0.5
+
+- The start-up folder check from 1.0.4 now trusts only a folder holding the
+  door's own `hub/sync.json` or program. A `data/players` folder that an
+  older version left in Mystic's folder no longer makes the door stay there.
+
+## What's new in 1.0.4
+
+- **Works when the BBS starts it outside its own folder (Mystic).** Mystic
+  runs a door from the BBS's folder, not the door's. ANetPRISM then
+  couldn't find `hub/sync.json`, so the lobby said it wasn't set up even
+  on an enrolled board, and it kept its players in a `data/` folder inside
+  the BBS's folder. The door now moves into its own folder at start-up
+  (keeping the drop-file path right) whenever it wasn't started there.
+
+## What's new in 1.0.3
+
+- **No more flashing text on bright backgrounds in SyncTERM 2.0.** The
+  door turned on bright backgrounds but SyncTERM 2.0 also kept blinking the
+  text in those cells, so the selected Hall of Fame tab and some header
+  bars flashed on and off. Text blink is now switched off too (and both
+  are restored when the door exits).
+- **The Daily Prism panel**: the moves meter showed only 28 of the 30
+  moves (it's now a 15-cell meter, two moves a cell); "Today's scored run"
+  appears only on practice runs, where it means something; and the line
+  under the board now says what each move scored instead of repeating
+  "Make your first move!".
+
+## What's new in 1.0.2
+
+- **The lobby connects.** The door looked for the A-Net lobby on the score
+  hub's address and was turned away (HTTP 403). It now uses the lobby's
+  own address, `https://chat.a-net.online/v1/chat`. Nothing to change in
+  `hub/sync.json`.
+
+## What's new in 1.0.1
+
+- **Animations keep their pace when the mouse moves.** Moving the mouse in
+  SyncTERM made the title, map and camp animations race ahead, and froze
+  the blinking hint and special-gem glints in battle. Every animation now
+  runs on the clock.
+- **`--chat-test` explains a refusal**: it prints the BBS name it used, the
+  server's reply, and whether the lobby refused the BBS or the address
+  isn't reaching the lobby at all.
+
+| Document | |
+|---|---|
+| [docs/INSTALL.md](docs/INSTALL.md) | setting it up on your BBS, InterBBS scores, the lobby |
+| [docs/PLAYING.md](docs/PLAYING.md) | how to play, the modes, scoring |
+| [docs/BUILDING.md](docs/BUILDING.md) | compiling it yourself |
+
+Quick local try: `./anetprism -L` (Windows: `anetprism.exe -L`) in an
+80x24 or larger terminal.
+
+ANetPRISM uses OpenDoors (https://github.com/RealDeuce/OpenDoors); see
+`docs/OPENDOORS-LICENSE.txt` in the release archives. All of the game's
+art, music, characters and story are original.

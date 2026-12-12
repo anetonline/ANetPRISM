@@ -1,0 +1,491 @@
+/* ANetPRISM -- Story mode: the world map, the camp, the battles, and
+ * winning back the world's color one region at a time. */
+#include "modes.h"
+#include "battle.h"
+#include "player.h"
+#include "term.h"
+#include "gfx.h"
+#include "fx.h"
+#include "ui.h"
+#include "chat.h"
+#include "lobby.h"
+#include "ibbs.h"
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+
+/* where each region sits on the 80x48 pixel map */
+static const uint8_t RB[6] = { LRED, YELLOW, LGREEN, LCYAN, LBLUE, LMAGENTA };
+static const int NODE_X[NREGIONS] = { 10, 24, 39, 53, 66, 74 };
+static const int NODE_Y[NREGIONS] = { 31, 18, 31, 17, 31, 10 };
+
+void record_career(Player *p, long points)
+{
+    if (points <= 0) return;
+    p->career += points;
+    player_save(p);
+    ibbs_queue(p->name, p->career, IBBS_STORY);
+    ibbs_nudge();
+}
+
+static int restored(const Player *p, int region)
+{
+    /* every region's guardian is the second of its two battles; the citadel the last */
+    if (p->tier > 0) return 1;
+    if (region == NREGIONS - 1) return p->stage >= NSTAGES;
+    return p->stage >= region * 2 + 2;
+}
+
+static uint8_t grayed(uint8_t c)
+{
+    static const uint8_t G[16] = { BLACK, BLACK, DGRAY, DGRAY, DGRAY, DGRAY, DGRAY, GRAY,
+                                   DGRAY, DGRAY, GRAY, GRAY, GRAY, GRAY, GRAY, WHITE };
+    return c == PX_NONE ? c : G[c & 15];
+}
+
+/* the little world of each region, drawn around (x, y) */
+static void draw_region(int r, int x, int y, unsigned frame)
+{
+    int i;
+    switch (r) {
+        case 0:   /* Ember Wastes: a volcano with a lava lip */
+            gfx_tri(x - 7, y + 3, x, y - 5, x + 7, y + 3, BROWN);
+            gfx_tri(x - 3, y + 3, x, y - 5, x + 1, y + 3, RED);
+            gfx_hline(y - 4, x - 1, x + 1, LRED);
+            gfx_plot(x, y - 6 - (int)(frame / 3 % 2), (frame / 2) % 2 ? YELLOW : LRED);
+            gfx_hline(y + 3, x - 8, x + 8, RED);
+            break;
+        case 1:   /* Tidemere: a lighthouse on waves */
+            for (i = -8; i <= 8; i++) gfx_plot(x + i, y + 2 + ((i + (int)frame / 2) % 4 == 0), (i + (int)frame) % 3 ? BLUE : LBLUE);
+            gfx_hline(y + 3, x - 8, x + 8, BLUE);
+            gfx_rect(x - 1, y - 4, 3, 6, WHITE);
+            gfx_hline(y - 2, x - 1, x + 1, LRED);
+            gfx_rect(x - 1, y - 6, 3, 2, (frame / 4) % 2 ? YELLOW : BROWN);
+            break;
+        case 2:   /* Verdant Hollow: three trees */
+            for (i = -1; i <= 1; i++) {
+                int tx = x + i * 5, ty = y - (i == 0 ? 2 : 0);
+                gfx_tri(tx - 3, ty + 1, tx, ty - 5, tx + 3, ty + 1, i ? GREEN : LGREEN);
+                gfx_plot(tx, ty + 2, BROWN);
+            }
+            gfx_hline(y + 3, x - 8, x + 8, GREEN);
+            break;
+        case 3:   /* Sunspire: a golden spire under a sun */
+            gfx_rect(x - 2, y - 3, 5, 6, BROWN);
+            gfx_tri(x - 2, y - 3, x, y - 8, x + 2, y - 3, YELLOW);
+            gfx_plot(x, y, BLACK);
+            gfx_rect(x + 5, y - 7, 2, 2, YELLOW);
+            if ((frame / 3) % 2) { gfx_plot(x + 4, y - 8, YELLOW); gfx_plot(x + 7, y - 4, YELLOW); }
+            gfx_hline(y + 3, x - 7, x + 7, BROWN);
+            break;
+        case 4:   /* Violet Reach: crystals */
+            gfx_tri(x - 5, y + 3, x - 3, y - 3, x - 1, y + 3, MAGENTA);
+            gfx_tri(x - 1, y + 3, x + 1, y - 6, x + 3, y + 3, LMAGENTA);
+            gfx_tri(x + 3, y + 3, x + 5, y - 2, x + 6, y + 3, MAGENTA);
+            gfx_plot(x + 1, y - 4, (frame / 2) % 3 ? WHITE : LMAGENTA);
+            gfx_hline(y + 3, x - 7, x + 7, MAGENTA);
+            break;
+        case 5:   /* the Pale Citadel */
+            gfx_rect(x - 4, y - 2, 9, 6, GRAY);
+            gfx_rect(x - 5, y - 5, 3, 9, WHITE);
+            gfx_rect(x + 3, y - 5, 3, 9, WHITE);
+            gfx_tri(x - 5, y - 5, x - 4, y - 7, x - 3, y - 5, GRAY);
+            gfx_tri(x + 3, y - 5, x + 4, y - 7, x + 5, y - 5, GRAY);
+            gfx_rect(x - 1, y + 1, 3, 3, BLACK);
+            break;
+    }
+}
+
+static void draw_map(const Player *p, unsigned frame, int show_label)
+{
+    int r, i, next = p->tier > 0 ? -1 : (p->stage >= NSTAGES ? -1 : p->stage / 2);
+    if (next >= NREGIONS) next = NREGIONS - 1;
+    gfx_clear(BLACK);
+    /* a few stars */
+    for (i = 0; i < 40; i++) {
+        int sx = (i * 37 + 11) % 80, sy = 4 + (i * 23) % 30;
+        if ((i + (int)frame / 6) % 9) gfx_plot(sx, sy, i % 5 ? DGRAY : (restored(p, 4) ? BLUE : DGRAY));
+    }
+    /* the road between regions */
+    for (r = 0; r + 1 < NREGIONS; r++) {
+        int x0 = NODE_X[r], y0 = NODE_Y[r] + 4, x1 = NODE_X[r + 1], y1 = NODE_Y[r + 1] + 4, k, n = 24;
+        for (k = 0; k <= n; k++) {
+            int x = x0 + (x1 - x0) * k / n, y = y0 + (y1 - y0) * k / n;
+            if (k % 2) continue;
+            gfx_plot(x, y, restored(p, r) ? (r == next - 1 && ((k / 2 + (int)frame) % 6) == 0 ? WHITE : BROWN) : DGRAY);
+        }
+    }
+    /* the regions: each in color once restored, gray until then */
+    for (r = 0; r < NREGIONS; r++) {
+        int x, y;
+        draw_region(r, NODE_X[r], NODE_Y[r], frame);
+        if (!restored(p, r))
+            for (y = NODE_Y[r] - 9; y <= NODE_Y[r] + 4; y++)
+                for (x = NODE_X[r] - 9; x <= NODE_X[r] + 9; x++)
+                    if (x >= 0 && x < PX_W && y >= 0 && y < PX_H) g_px[y][x] = grayed(g_px[y][x]);
+        if (r == next && (frame / 4) % 2) {          /* the next region's marker */
+            gfx_plot(NODE_X[r] - 9, NODE_Y[r] + 3, YELLOW);
+            gfx_plot(NODE_X[r] + 9, NODE_Y[r] + 3, YELLOW);
+            gfx_plot(NODE_X[r], NODE_Y[r] - 10, YELLOW);
+        }
+    }
+    gfx_resolve_rect(0, 4, 80, 34, 1, 3);
+    if (show_label)
+        for (r = 0; r < NREGIONS; r++) {
+            const char *nm = REGIONS[r].name;
+            int lx = NODE_X[r] + 1 - (int)strlen(nm) / 2, ly = NODE_Y[r] / 2 + 4;
+            if (lx < 1) lx = 1;
+            if (lx + (int)strlen(nm) > 80) lx = 81 - (int)strlen(nm);
+            scr_put(lx, ly, nm, restored(p, r) ? ATTR(REGIONS[r].bright, BLACK) : r == next ? ATTR(WHITE, BLACK) : ATTR(DGRAY, BLACK));
+        }
+}
+
+/* ------------------------------------------------------------------ */
+static void camp(Player *p)
+{
+    unsigned frame = 0;
+    uint64_t anim = 0;
+    int sel = 0;
+    for (;;) {
+        int i, k;
+        char t[90];
+        scr_clear(ATTR(GRAY, BLACK));
+        ui_buttons_reset();
+        snprintf(t, sizeof t, "%ld shards", p->shards);
+        ui_header("Camp", t, LCYAN);
+        /* the campfire */
+        gfx_clear(BLACK);
+        gfx_hline(30, 4, 22, BROWN);
+        gfx_line(8, 29, 18, 27, BROWN); gfx_line(8, 27, 18, 29, BROWN);
+        for (i = 0; i < 9; i++) {
+            int h = 4 + (int)((frame * 7 + (unsigned)i * 13) % 6), fx = 9 + i;
+            gfx_line(fx, 27, fx + ((frame + (unsigned)i) % 3 == 0 ? 1 : 0), 27 - h + (i % 4 == 0 ? 2 : 0), i % 3 ? LRED : YELLOW);
+            gfx_plot(fx, 26 - h + 3, YELLOW);
+        }
+        gfx_plot(13, 18 - (int)(frame % 5), (frame / 2) % 2 ? YELLOW : DGRAY);
+        for (i = 0; i < 25; i++) gfx_plot((i * 13) % 26, 6 + (i * 7) % 14, (i + (int)frame / 4) % 7 ? DGRAY : WHITE);
+        gfx_resolve_rect(0, 4, 26, 30, 1, 3);
+        scr_put(3, 19, "Rest a while.", ATTR(GRAY, BLACK));
+        scr_put(3, 20, "Spend the shards", ATTR(DGRAY, BLACK));
+        scr_put(3, 21, "you carry.", ATTR(DGRAY, BLACK));
+        scr_put(30, 3, "UPGRADES", ATTR(LCYAN, BLACK));
+        for (i = 0; i < NUPGRADES; i++) {
+            int lv = p->up[i], max = UPGRADES[i].max, cost = upgrade_cost(i, lv), y = 5 + i * 4, j;
+            int can = lv < max && p->shards >= cost;
+            uint8_t bg = i == sel ? BLUE : BLACK;
+            scr_fill(30, y, 48, 3, ' ', ATTR(GRAY, bg));
+            snprintf(t, sizeof t, "%d %s", i + 1, UPGRADES[i].name);
+            scr_put(31, y, t, ATTR(can ? WHITE : GRAY, bg));
+            for (j = 0; j < max; j++) scr_putc(52 + j * 2, y, j < lv ? 0xFE : 0xFA, ATTR(j < lv ? YELLOW : DGRAY, bg));
+            scr_put(33, y + 1, UPGRADES[i].desc, ATTR(DGRAY == 0 ? GRAY : GRAY, bg));
+            if (lv >= max) scr_put(68, y, "  MAXED", ATTR(LGREEN, bg));
+            else { snprintf(t, sizeof t, "%5d \x04", cost); scr_put(70, y, t, ATTR(can ? YELLOW : DGRAY, bg)); }
+            ui_button(30, y, 48, 100 + i);
+            ui_button(30, y + 1, 48, 100 + i);
+        }
+        snprintf(t, sizeof t, "Health %d   Ruby power %d   Spells known %d of %d", player_max_hp(p), player_ruby_power(p), player_spells(p), NSPELLS);
+        scr_put(30, 21, t, ATTR(GRAY, BLACK));
+        ui_ticker(23);
+        ui_footer("~1-~4 or click: buy   ~Up/~Down choose  ~Enter buy   ~Q back to the map");
+        scr_flush();
+        k = term_key(ui_tick_left(&anim, 150));
+        fx_poll();
+        frame += (unsigned)ui_ticks(&anim, 150);
+        if (k == KEY_NONE) continue;
+        if (k == KEY_HANGUP || k == 'q' || k == 'Q' || k == KEY_ESC) return;
+        if (k == KEY_MOUSE) {
+            int id;
+            if (!g_mouse.press) continue;
+            id = ui_button_at(g_mouse.x, g_mouse.y);
+            if (id < 100) continue;
+            if (sel != id - 100) { sel = id - 100; continue; }
+            k = KEY_ENTER;
+        }
+        if (k == KEY_UP) sel = (sel + NUPGRADES - 1) % NUPGRADES;
+        else if (k == KEY_DOWN) sel = (sel + 1) % NUPGRADES;
+        else if (k >= '1' && k <= '0' + NUPGRADES) { sel = k - '1'; k = KEY_ENTER; }
+        if (k == KEY_ENTER || k == ' ') {
+            int lv = p->up[sel], cost = upgrade_cost(sel, lv);
+            if (lv < UPGRADES[sel].max && p->shards >= cost) {
+                p->shards -= cost;
+                p->up[sel]++;
+                player_save(p);
+                fx_sfx(SFX_SPECIAL, 0);
+            } else fx_sfx(SFX_BAD, 0);
+        }
+    }
+}
+
+/* the color floods back into a region */
+static void restore_scene(Player *p, int region)
+{
+    char t[80];
+    int i;
+    Player before = *p;
+    before.stage = region * 2 + 1;           /* the map as it was a moment ago */
+    fx_jingle(1);
+    for (i = 0; i < 36; i++) {
+        scr_clear(ATTR(GRAY, BLACK));
+        ui_header("Color restored", NULL, REGIONS[region].bright);
+        draw_map(i < 12 ? &before : p, (unsigned)i, 1);
+        if (i >= 12) {
+            snprintf(t, sizeof t, "  %s blooms with color again!  ", REGIONS[region].name);
+            scr_center(20, t, ATTR(i % 2 ? WHITE : REGIONS[region].bright, BLACK));
+        }
+        if (i >= 20 && region < NSPELLS - 1) {
+            snprintf(t, sizeof t, "You learned %s: %s.", SPELLS[region + 1].name, SPELLS[region + 1].desc);
+            scr_center(21, t, ATTR(SPELLS[region + 1].color, BLACK));
+        }
+        if (fx_rainbow_on()) fx_rainbow(i);
+        scr_flush();
+        term_sleep(i < 12 ? 70 : 90);
+    }
+    if (fx_rainbow_on()) fx_rainbow_off();
+    scr_put(1, 22, "", 0);
+    scr_center(23, "Press a key", ATTR(DGRAY, BLACK));
+    scr_flush();
+    ui_wait(15000);
+}
+
+static void ending(Player *p)
+{
+    static const char *L[] = {
+        "The Hueless King shatters like a dropped lens.",
+        "Light pours through the Pale Citadel and splits -",
+        "red, blue, green, gold, violet, and the bright white of diamonds -",
+        "and runs back out across the world, into every lantern and leaf.",
+        "",
+        "The world has its color back. For now.",
+        "",
+        "Prism+ unlocked: the journey begins again, harder, with",
+        "every spell known and your upgrades kept. Career points grow.",
+    };
+    int i;
+    long bonus = 2000L * (p->tier + 1);
+    for (i = 0; i < 40; i++) {
+        scr_clear(ATTR(GRAY, BLACK));
+        gfx_clear(BLACK);
+        {   /* a beam through a prism, splitting into the six colors */
+            int k, reach = i * 3 > 34 ? 34 : i * 3;
+            gfx_line(0, 17, 34, 17, WHITE);
+            gfx_tri(34, 23, 40, 11, 46, 23, GRAY);
+            gfx_tri(36, 22, 40, 14, 44, 22, LCYAN);
+            for (k = 0; k < 6; k++) gfx_line(43, 17, 44 + reach, 10 + k * 2 + reach / 8, RB[(k + i / 2) % 6]);
+        }
+        {
+            int k;
+            for (k = 0; k < 7; k++) gfx_text(19 + k * 6, 1, (const char[]){ "THE END"[k], 0 }, 1, 1, RB[(k + i / 3) % 6], BLUE);
+        }
+        gfx_resolve_all();
+        if (fx_rainbow_on()) fx_rainbow(i);
+        if (i > 15) {
+            int j;
+            for (j = 0; j < 9; j++) scr_center(14 + j, L[j], ATTR(j >= 7 ? YELLOW : WHITE, BLACK));
+        }
+        scr_flush();
+        term_sleep(90);
+    }
+    if (fx_rainbow_on()) fx_rainbow_off();
+    {
+        char t[60];
+        ui_comma(bonus, t, sizeof t);
+        scr_put(1, 23, "", 0);
+        scr_printf(30, 23, ATTR(LGREEN, BLACK), "+%s career points!", t);
+        scr_flush();
+    }
+    p->tier++;
+    p->stage = 0;
+    record_career(p, bonus);
+    ui_wait(30000);
+}
+
+static void fight(Player *p)
+{
+    BattleSetup bs;
+    int r, st = p->stage;
+    long pts, shards;
+    const EnemyDef *e = &ENEMIES[st];
+    char t[3][80];
+    const char *L[4];
+    memset(&bs, 0, sizeof bs);
+    bs.mode = BT_STORY;
+    bs.stage = st;
+    bs.tier = p->tier;
+    r = battle_run(p, &bs);
+    fx_music(MUS_TITLE);
+    p->battles++;
+    if (!term_online()) {
+        /* dropped: keep what they earned */
+        if (r == BR_WIN) { p->wins++; p->stage++; }
+        p->shards += bs.shards;
+        record_career(p, r == BR_WIN ? bs.dealt : bs.dealt / 4);
+        player_save(p);
+        return;
+    }
+    if (r == BR_WIN) {
+        pts = (bs.dealt + 60L * (st + 1) + (e->boss ? 250 : 0)) * (1 + p->tier);
+        shards = bs.shards + 8 + 3L * st + (e->boss ? 15 : 0);
+        p->wins++;
+        p->shards += shards;
+        p->stage++;
+        record_career(p, pts);
+        snprintf(t[0], sizeof t[0], "%s: \"%s\"", e->name, e->defeat);
+        snprintf(t[1], sizeof t[1], "+%ld career points    +%ld shards", pts, shards);
+        snprintf(t[2], sizeof t[2], "Won in %ld turns.", bs.turns);
+        L[0] = t[0]; L[1] = ""; L[2] = t[1]; L[3] = t[2];
+        ui_dialog("Victory!", L, 4, LGREEN, 0, -1);
+        if (e->boss && st == NSTAGES - 1) ending(p);
+        else if (e->boss) restore_scene(p, e->region);
+    } else {
+        pts = bs.dealt / 4;
+        p->losses++;
+        p->shards += bs.shards;
+        record_career(p, pts);
+        player_save(p);
+        snprintf(t[0], sizeof t[0], "%s %s", e->name, r == BR_LOSE ? "drives you back." : "watches you go.");
+        snprintf(t[1], sizeof t[1], "You keep %ld shards and %ld career points.", bs.shards, pts);
+        L[0] = t[0]; L[1] = t[1]; L[2] = ""; L[3] = "Visit the camp to grow stronger, then try again.";
+        ui_dialog(r == BR_LOSE ? "Defeat" : "Fled", L, 4, LRED, 0, -1);
+    }
+}
+
+void story_run(Player *p)
+{
+    unsigned frame = 0;
+    uint64_t anim = 0;
+    int dirty = 1;
+    if (p->stage == 0 && p->battles == 0 && p->tier == 0) {
+        static const char *L[] = {
+            "Once the world was every color at once.",
+            "Then the Hueless King drank it down, region by region,",
+            "and left a gray map behind.",
+            "",
+            "You are a Prismwright: you can wake color from gems.",
+            "Match them, and their light becomes your weapon.",
+            "",
+            "Win back the Ember Wastes first. Then the rest.",
+        };
+        if (ui_dialog("The Gray World", L, 8, LCYAN, 0, -1) == KEY_HANGUP) return;
+    }
+    fx_music(MUS_TITLE);
+    for (;;) {
+        int k, next = p->stage < NSTAGES ? p->stage : NSTAGES - 1;
+        const EnemyDef *e = &ENEMIES[next];
+        char t[100];
+        (void)dirty;
+        scr_clear(ATTR(GRAY, BLACK));
+        ui_buttons_reset();
+        if (p->tier) snprintf(t, sizeof t, "Prism+%d  \xFA  %ld shards", p->tier, p->shards);
+        else snprintf(t, sizeof t, "%ld shards", p->shards);
+        ui_header("The World Map", t, LCYAN);
+        draw_map(p, frame, 1);
+        snprintf(t, sizeof t, "Next: %s", e->name);
+        scr_put(3, 20, t, ATTR(WHITE, BLACK));
+        snprintf(t, sizeof t, "%s \xFA %s \xFA battle %d of %d", e->title, REGIONS[e->region].name, next + 1, NSTAGES);
+        scr_put(3, 21, t, ATTR(REGIONS[e->region].bright, BLACK));
+        scr_put(58, 20, " [F] Fight ", ATTR(WHITE, RED));
+        ui_button(58, 20, 11, 'F');
+        scr_put(70, 20, " [C] Camp ", ATTR(BLACK, CYAN));
+        ui_button(70, 20, 10, 'C');
+        ui_ticker(23);
+        ui_footer("~F fight  ~C camp  ~L lobby  ~Q back to the title");
+        scr_flush();
+        k = term_key(ui_tick_left(&anim, 150));
+        fx_poll();
+        frame += (unsigned)ui_ticks(&anim, 150);
+        if (k == KEY_NONE) continue;
+        if (k == KEY_HANGUP) return;
+        if (k == KEY_MOUSE) { if (!g_mouse.press) continue; k = ui_button_at(g_mouse.x, g_mouse.y); }
+        if (k >= 'a' && k <= 'z') k -= 32;
+        if (k == 'Q' || k == KEY_ESC) return;
+        if (k == 'C') camp(p);
+        else if (k == 'L') lobby_run();
+        else if (k == 'F' || k == KEY_ENTER) {
+            fight(p);
+            if (!term_online()) return;
+            fx_music(MUS_TITLE);
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/*  The Gauntlet: wave after wave, health carried over, no camp.       */
+/* ------------------------------------------------------------------ */
+static int boon(BattleSetup *bs)
+{
+    static const char *L[] = {
+        "Choose a blessing:",
+        "",
+        "  [1] Fortify   +20 maximum health, and heal fully",
+        "  [2] Sharpen   +1 damage per Ruby",
+        "  [3] Kindle    +2 spark at the start of each wave",
+    };
+    for (;;) {
+        int k = ui_dialog("A shrine glows", L, 5, YELLOW, 0, -1);
+        if (k == KEY_HANGUP) return 0;
+        if (k == '1') { bs->hp_max += 20; bs->hp_in = bs->hp_max; return 1; }
+        if (k == '2') { bs->ruby_bonus++; return 1; }
+        if (k == '3') { bs->spark_bonus += 2; return 1; }
+    }
+}
+
+void gauntlet_run(Player *p)
+{
+    BattleSetup bs;
+    long score = 0;
+    int wave, r = BR_WIN;
+    uint32_t seed = (uint32_t)term_now();
+    {
+        static const char *L[] = {
+            "Fight wave after wave of the King's creatures.",
+            "Your health carries from wave to wave (you mend a little",
+            "between them), and every third wave a shrine blesses you.",
+            "",
+            "How far can you get? Your best run goes on the boards.",
+        };
+        int k = ui_dialog("The Gauntlet", L, 5, LRED, 0, -1);
+        if (k == KEY_HANGUP || k == KEY_ESC || k == 'q' || k == 'Q') return;
+    }
+    memset(&bs, 0, sizeof bs);
+    bs.mode = BT_GAUNTLET;
+    bs.hp_max = bs.hp_in = 100;
+    for (wave = 1; ; wave++) {
+        seed = seed * 1103515245u + 12345u;
+        bs.wave = wave;
+        bs.stage = wave % 5 == 0 ? 1 + 2 * (int)((seed >> 8) % 5) : 2 * (int)((seed >> 8) % 5);   /* a guardian every fifth wave */
+        if (wave >= 15 && wave % 5 == 0) bs.stage = NSTAGES - 1;
+        r = battle_run(p, &bs);
+        score += bs.dealt;
+        if (r != BR_WIN) break;
+        score += 150L * wave;
+        bs.hp_in = bs.hp_out + bs.hp_max / 4;
+        if (bs.hp_in > bs.hp_max) bs.hp_in = bs.hp_max;
+        if (!term_online()) break;
+        {
+            char a[80], b[80];
+            const char *L[3];
+            snprintf(a, sizeof a, "Score so far: %ld", score);
+            snprintf(b, sizeof b, "Health: %d/%d (mended a quarter)", bs.hp_in, bs.hp_max);
+            L[0] = a; L[1] = b; L[2] = "Press a key for the next wave.";
+            fx_jingle(1);
+            if (ui_dialog("Wave cleared!", L, 3, LGREEN, 0, -1) == KEY_HANGUP) break;
+        }
+        if (wave % 3 == 0 && !boon(&bs)) break;
+    }
+    fx_music(MUS_TITLE);
+    {
+        int best = score > p->gauntlet_best;
+        char a[80], b[80];
+        const char *L[4];
+        if (best) { p->gauntlet_best = score; p->gauntlet_wave = wave; }
+        player_save(p);
+        if (best) ibbs_queue(p->name, score, IBBS_GAUNTLET);
+        ibbs_nudge();
+        record_career(p, score / 10);
+        if (!term_online()) return;
+        snprintf(a, sizeof a, "You fell on wave %d with %ld points.", wave, score);
+        snprintf(b, sizeof b, "+%ld career points.", score / 10);
+        L[0] = a; L[1] = b; L[2] = ""; L[3] = best ? "A NEW PERSONAL BEST!" : "";
+        ui_dialog("The Gauntlet ends", L, best ? 4 : 2, best ? YELLOW : LRED, 0, -1);
+    }
+}
