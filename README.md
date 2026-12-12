@@ -1,3 +1,8 @@
+<img width="1326" height="952" alt="image" src="https://github.com/user-attachments/assets/27743fb3-87d5-47ab-862f-32d551f79fa1" />
+
+<img width="1328" height="957" alt="image" src="https://github.com/user-attachments/assets/b728c062-6152-4372-87c3-9703ea9f5880" />
+
+
 # ANetPRISM 1.0.7
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
