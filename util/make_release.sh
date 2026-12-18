@@ -4,7 +4,7 @@
 # directory is missing is skipped.  Usage: util/make_release.sh [version]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VER="${1:-1.0.9}"
+VER="${1:-1.0.10}"
 NAME="anetprism_v$VER"
 REL="releases/$NAME"
 if [ -e "$REL" ]; then echo "Refusing to overwrite existing release directory: $REL" >&2; exit 1; fi

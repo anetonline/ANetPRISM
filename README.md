@@ -3,7 +3,7 @@
 <img width="1328" height="957" alt="image" src="https://github.com/user-attachments/assets/b728c062-6152-4372-87c3-9703ea9f5880" />
 
 
-# ANetPRISM 1.0.9
+# ANetPRISM 1.0.10
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
@@ -48,7 +48,7 @@ Windows, FreeBSD and macOS.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
 
-## Next version
+## What's new in 1.0.10
 
 - **New: FreeBSD and macOS versions.** Nothing else changes; BBSes on Linux,
   Raspberry Pi and Windows can stay on 1.0.9.

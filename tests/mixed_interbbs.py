@@ -5,7 +5,7 @@ work=pathlib.Path(sys.argv[1]).resolve()
 subprocess.run([sys.executable,str(root/'tests/build_interbbs_clients.py'),str(work)],check=True)
 suffix='.exe' if sys.platform=='win32' else ''
 old=work/'v107'/('anetprism'+suffix);new=work/'v108'/('anetprism'+suffix)
-for app,version in [(old,'1.0.7'),(new,'1.0.9')]:
+for app,version in [(old,'1.0.7'),(new,'1.0.10')]:
  assert subprocess.check_output([str(app),'--version'],cwd=work,text=True).strip()=='ANetPRISM v'+version
 class Hub(http.server.BaseHTTPRequestHandler):
  lock=threading.Lock();events={};scores={('Historic','Founder','story'):987654};messages=[];calls=[];reject=True;transient=False

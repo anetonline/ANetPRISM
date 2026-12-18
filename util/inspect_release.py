@@ -4,6 +4,8 @@ root=pathlib.Path(__file__).resolve().parent.parent
 release=pathlib.Path(sys.argv[1]).resolve();manifest={}
 for line in (root/'util/release-binaries.sha256').read_text().splitlines():
  digest,name=line.split();assert hashlib.sha256((root/name).read_bytes()).hexdigest()==digest,name;manifest[name]=digest
+for name in ('build-freebsd/anetprism','build-macos/anetprism'): # built and tested by the GitHub workflow
+ if (root/name).exists():manifest[name]=hashlib.sha256((root/name).read_bytes()).hexdigest()
 platforms={'linux-x64-static':'build-static/anetprism','linux-arm64-pi':'build-pi/anetprism','win64':'build-win/anetprism.exe','win32':'build-win32/anetprism.exe','freebsd-x64':'build-freebsd/anetprism','macos':'build-macos/anetprism'}
 reports=[]
 for archive in sorted(release.iterdir()):

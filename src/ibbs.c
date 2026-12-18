@@ -20,7 +20,7 @@
 #endif
 #include "sha256.h"
 #include "game.h"
-#define APR_VERSION_W L"1.0.9"
+#define APR_VERSION_W L"1.0.10"
 #include <ctype.h>
 #include <errno.h>
 #include <stdio.h>

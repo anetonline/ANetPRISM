@@ -1,6 +1,6 @@
-# Upgrading to ANetPRISM 1.0.9
+# Upgrading to ANetPRISM 1.0.10
 
-**From 1.0.8:** stop every node and sync job, back up, replace the program, and
+**From 1.0.8 or 1.0.9:** stop every node and sync job, back up, replace the program, and
 start again. Nothing is converted. **From 1.0.7 or earlier:** follow all of this
 page.
 
@@ -12,7 +12,7 @@ processes **sharing the same local installation/data directory** are unsafe:
 the versions use different local lock implementations. A coordinated restart
 of that installation is required, including when rolling back.
 
-**Separate BBS installations may run v1.0.7, v1.0.8 and v1.0.9 simultaneously** in the
+**Separate BBS installations may run any versions from v1.0.7 on simultaneously** in the
 same InterBBS community. The existing network protocol and hub configuration
 are retained; sysops do not need to upgrade together. See
 [InterBBS compatibility](INTERBBS-COMPATIBILITY.md) for executed coverage.
@@ -30,14 +30,14 @@ the executable and desired documentation into the existing installation. Do not
 replace data/, hub/ or sysop configuration. Release archives do not include
 installation-specific player data, score queues, checkpoints or credentials.
 No conversion is required. Keep the executable's existing working directory.
-Check `anetprism --version` (Windows: `anetprism.exe --version`) reports 1.0.9.
+Check `anetprism --version` (Windows: `anetprism.exe --version`) reports 1.0.10.
 
 **Linux and Raspberry Pi:** `data/` and `hub/` should belong to the user the BBS
 runs the door as. `anetprism --sync` (including from cron) and
 `anetprism --rebuild-scores` are best run as that user; run as root, they give
 the files they make to whoever owns the folder. 1.0.8 could leave files there
 that the door couldn't open, so that new players were turned away or InterBBS
-scores stopped. To repair that, run both commands once as root with 1.0.9, or
+scores stopped. To repair that, run both commands once as root with 1.0.9 or later, or
 give everything under `data/` back to the BBS user with `chown`.
 
 After stopping all old processes, inspect old `data/interbbs-sync.lock` and
@@ -59,7 +59,7 @@ Earned values must not change merely because the binary was upgraded.
 
 Local player files are authoritative. Before rebuilding an existing index,
 1.0.8 and later save its original bytes under `data/scores-history/<SHA256>.tsv` and
-writes `data/scores-reconciliation.txt`. 1.0.9 keeps the
+writes `data/scores-reconciliation.txt`. 1.0.9 and later keep the
 oldest snapshot, which is the index from before the first rebuild, and the newest
 20, and removes others; copy any you want to keep elsewhere before upgrading.
 Compare old snapshots with the current

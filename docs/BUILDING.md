@@ -38,9 +38,9 @@ The FreeBSD and macOS programs are built and tested by the GitHub workflow
     gh run download RUN_ID -n anetprism-macos -D build-macos
     chmod +x build-freebsd/anetprism build-macos/anetprism
 
-List every program in `util/release-binaries.sha256`. Then
+List the four programs built here in `util/release-binaries.sha256`. Then
 
-    util/make_release.sh 1.0.9
+    util/make_release.sh 1.0.10
 
 packages one archive per platform, plus the source, into `releases/`.
 
