@@ -1,4 +1,5 @@
-#ifndef _WIN32
+/* macOS and FreeBSD hide flock() and others when this is set */
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__FreeBSD__)
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "storage.h"

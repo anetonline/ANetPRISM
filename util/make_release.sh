@@ -56,8 +56,14 @@ package win64            build-win    anetprism.exe x86_64-w64-mingw32-strip zip
 package win32            build-win32  anetprism.exe i686-w64-mingw32-strip   zip \
     "FOR: Windows 32-bit (console door)" "BBS: Synchronet, Mystic, others"
 
+# These two are built and tested by the GitHub workflow; see docs/BUILDING.md.
+package freebsd-x64      build-freebsd anetprism    strip                    tar.gz \
+    "FOR: FreeBSD 14 and newer, x86-64 (static)" "BBS: Synchronet, Mystic, ENiGMA, others"
+package macos            build-macos  anetprism     strip                    tar.gz \
+    "FOR: macOS 11+, Apple silicon and Intel" "BBS: Synchronet, Mystic, ENiGMA, others"
+
 # source: everything needed to build, nothing generated (always under anetprism/)
 python3 util/package_source.py "$REL/${NAME}_source.zip"
-write_diz "$REL/FILE_ID.DIZ" "FOR: source code (C99 + CMake), any OS" "Builds Linux, Pi and Windows doors"
+write_diz "$REL/FILE_ID.DIZ" "FOR: source code (C99 + CMake), any OS" "Linux, Pi, Windows, FreeBSD and macOS"
 ( cd "$REL" && zip -q "${NAME}_source.zip" FILE_ID.DIZ && rm -f FILE_ID.DIZ )
 echo "packaged $REL/${NAME}_source.zip"

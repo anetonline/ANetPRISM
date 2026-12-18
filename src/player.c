@@ -3,7 +3,7 @@
  * A record is a small text file of key=value lines, data/players/<file>.ply,
  * where <file> is the name made filename-safe plus a hash (so "Bob!" and
  * "Bob?" never share one).  Writes go to a temp file and are renamed over. */
-#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE) && !defined(__APPLE__) && !defined(__FreeBSD__)
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "player.h"

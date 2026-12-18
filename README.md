@@ -15,8 +15,8 @@ Hollow, the Sunspire and the Violet Reach shine again and only the Pale
 Citadel is left.
 
 ANetPRISM is a native C door built on OpenDoors. It runs on any BBS that
-writes a DOOR32.SYS (or another standard drop file), on Linux, Raspberry Pi
-and Windows.
+writes a DOOR32.SYS (or another standard drop file), on Linux, Raspberry Pi,
+Windows, FreeBSD and macOS.
 
 - **Gem battles.** Six gems, six jobs: Rubies attack, Sapphires shield,
   Emeralds heal, Topaz fuels spells, Amethyst charges the Prism Burst and
@@ -47,6 +47,11 @@ and Windows.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## Next version
+
+- **New: FreeBSD and macOS versions.** Nothing else changes; BBSes on Linux,
+  Raspberry Pi and Windows can stay on 1.0.9.
 
 ## What's new in 1.0.9
 

@@ -1,4 +1,4 @@
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__FreeBSD__)
 #define _POSIX_C_SOURCE 200809L
 #endif
 /* ANetPRISM -- a match-three duel RPG door for BBS systems.
@@ -19,6 +19,9 @@
 #include "chat.h"
 #include "ibbs.h"
 #include "storage.h"
+#ifndef _WIN32
+#include "exepath.h"
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -75,7 +78,7 @@ static void go_home(int argc, char *argv[])
     }
 #else
     {
-        ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+        ssize_t n = apr_exe_path(exe, sizeof exe);
         if (n <= 0) return;
         exe[n] = 0;
         slash = strrchr(exe, '/');

@@ -3,7 +3,7 @@
 ## 1. Copy the files
 
 Unpack the archive for your system into a folder of its own, for example
-`/sbbs/xtrn/anetprism/` (Linux) or `C:\sbbs\xtrn\anetprism\` (Windows).
+`/sbbs/xtrn/anetprism/` (Linux, FreeBSD, macOS) or `C:\sbbs\xtrn\anetprism\` (Windows).
 
 | Archive | Use on |
 |---|---|
@@ -11,8 +11,14 @@ Unpack the archive for your system into a folder of its own, for example
 | `anetprism_v1.0.9_linux-arm64-pi.tar.gz` | Raspberry Pi 3 or newer running 64-bit Raspberry Pi OS, other ARM64 Linux |
 | `anetprism_v1.0.9_win64.zip` | 64-bit Windows |
 | `anetprism_v1.0.9_win32.zip` | 32-bit Windows, or if the 64-bit one won't start |
+| `anetprism_v1.0.9_freebsd-x64.tar.gz` | 64-bit FreeBSD 14 or newer (no libraries needed) |
+| `anetprism_v1.0.9_macos.tar.gz` | macOS 11 or newer, Apple silicon or Intel |
 
-On Linux, make sure the program is executable: `chmod +x anetprism`.
+Except on Windows, make sure the program is executable: `chmod +x anetprism`.
+
+The macOS program isn't signed with an Apple developer certificate. If macOS
+refuses to open it after a download, run this once in its folder:
+`xattr -d com.apple.quarantine anetprism`.
 
 The door must be started **in its own folder** (the "start-up directory").
 It creates a `data/` folder there for players and scores; the BBS user the
@@ -182,7 +188,9 @@ slows the game. Lobby commands (`/users`, `/dm`, `/mail`, `/inbox`,
 `/help`) are the hub's own; `/quit` or Esc goes back to the game.
 
 **Requirements.** Linux and Raspberry Pi: `curl` (for HTTPS, using the
-system's certificate store). Windows: nothing extra (it uses WinHTTP;
+system's certificate store). FreeBSD: `pkg install curl`, and if you run
+`--sync` from cron, make sure the crontab's `PATH` includes `/usr/local/bin`.
+macOS: nothing extra (`curl` is included). Windows: nothing extra (it uses WinHTTP;
 Windows 7 needs TLS 1.2 enabled and current root certificates).
 
 **Diagnostics:**
