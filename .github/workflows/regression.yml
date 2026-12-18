@@ -33,12 +33,18 @@ jobs:
           cmake --build build-macos -j4
           lipo -info build-macos/anetprism
           otool -L build-macos/anetprism
-          codesign --verify --verbose build-macos/anetprism
+          # Not a developer certificate, but Apple silicon won't run it unsigned.
+          codesign --force --sign - build-macos/anetprism
+          codesign --verify --strict --verbose build-macos/anetprism
       - name: Play a real session with it
         run: |
           mkdir -p build-test && ln -s ../build-regression/mixed-clients build-test/mixed-clients
           python3 tests/integration_smoke.py "$RUNNER_TEMP/smoke" build-macos/anetprism
-          arch -x86_64 build-macos/anetprism --version || echo "Rosetta is not installed here: Intel half not run"
+          if arch -x86_64 /usr/bin/true; then
+            arch -x86_64 build-macos/anetprism --version
+          else
+            echo "Rosetta is not installed here: Intel half not run"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: anetprism-macos
@@ -57,13 +63,27 @@ jobs:
           prepare: pkg install -y bash cmake curl python3
           run: |
             set -e
+            # The VM logs in as root, who can read "unreadable" files: test as an ordinary user.
+            out=$PWD/build-freebsd
+            pw useradd aprtest -m -s /bin/sh
+            cp -R . /home/aprtest/src
+            chown -R aprtest /home/aprtest/src
+            cat > /home/aprtest/run.sh <<'EOF'
+            set -e
+            cd /home/aprtest/src
             bash util/regression.sh
-            python3 tests/permissions.py build-regression/test_driver
             cmake -S . -B build-freebsd -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DAPR_TESTING=OFF "-DCMAKE_EXE_LINKER_FLAGS=-static -s"
             cmake --build build-freebsd -j4
             file build-freebsd/anetprism
-            mkdir -p build-test && ln -s ../build-regression/mixed-clients build-test/mixed-clients
-            python3 tests/integration_smoke.py /tmp/apr-smoke build-freebsd/anetprism
+            mkdir -p build-test
+            ln -s ../build-regression/mixed-clients build-test/mixed-clients
+            python3 tests/integration_smoke.py /home/aprtest/smoke build-freebsd/anetprism
+            EOF
+            su -l aprtest -c "sh /home/aprtest/run.sh"
+            cd /home/aprtest/src
+            python3 tests/permissions.py build-regression/test_driver
+            mkdir -p "$out"
+            cp build-freebsd/anetprism "$out/"
       - uses: actions/upload-artifact@v4
         with:
           name: anetprism-freebsd

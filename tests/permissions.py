@@ -20,7 +20,7 @@ def files(r):return [p for d in ('data','hub') for p in (r/d).rglob('*') if p.is
 with tempfile.TemporaryDirectory(prefix='apr-perm-') as td:
  base=pathlib.Path(td);base.chmod(0o755);app=str(base/'driver');pathlib.Path(app).write_bytes(pathlib.Path(exe).read_bytes());os.chmod(app,0o755)
  def site(name,bits,uid=None):
-  r=base/name;r.mkdir();r.chmod(bits)
+  r=base/name;r.mkdir();os.chown(r,-1,os.getegid());r.chmod(bits) # BSD: a new folder takes /tmp's group
   if uid is not None:os.chown(r,uid,uid)
   return r
  me=os.geteuid()
