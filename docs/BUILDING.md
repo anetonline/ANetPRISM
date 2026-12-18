@@ -5,7 +5,7 @@ ANetPRISM is C99 with CMake. OpenDoors is included under
 applied: it fixes a carriage return that OpenDoors held back over telnet,
 so Enter needed pressing twice).
 
-## On Linux, for Linux
+## On Linux, FreeBSD or macOS, for itself
 
     cmake -S . -B build
     cmake --build build
@@ -27,9 +27,20 @@ builds:
 | `build-win` | Windows 64-bit | x86_64-w64-mingw32-gcc |
 | `build-win32` | Windows 32-bit | i686-w64-mingw32-gcc |
 
-A target whose compiler isn't installed is skipped. Then
+A target whose compiler isn't installed is skipped.
 
-    util/make_release.sh 1.0.9
+The FreeBSD and macOS programs are built and tested by the GitHub workflow
+(`.github/workflows/regression.yml`), which keeps them as the artifacts
+`anetprism-freebsd` and `anetprism-macos`. To include them, put them in
+`build-freebsd/` and `build-macos/` and make them executable:
+
+    gh run download RUN_ID -n anetprism-freebsd -D build-freebsd
+    gh run download RUN_ID -n anetprism-macos -D build-macos
+    chmod +x build-freebsd/anetprism build-macos/anetprism
+
+List the four programs built here in `util/release-binaries.sha256`. Then
+
+    util/make_release.sh 1.0.10
 
 packages one archive per platform, plus the source, into `releases/`.
 

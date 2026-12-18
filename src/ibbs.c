@@ -9,15 +9,18 @@
  *   POST /v1/enroll/auto {"bbs","game"}   -> {"secret": ...}
  * A byte-offset checkpoint (data/interbbs-sync.cursor) advances only after the
  * hub acknowledges a line; the event id makes any retry idempotent. */
-#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE) && !defined(__APPLE__) && !defined(__FreeBSD__)
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include <stddef.h>
 #include "ibbs.h"
 #include "storage.h"
+#ifndef _WIN32
+#include "exepath.h"
+#endif
 #include "sha256.h"
 #include "game.h"
-#define APR_VERSION_W L"1.0.9"
+#define APR_VERSION_W L"1.0.10"
 #include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
@@ -448,7 +451,7 @@ void ibbs_spawn_sync(void)
 #else
     {
         char exe[1024];
-        ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+        ssize_t n = apr_exe_path(exe, sizeof exe);
         pid_t pid;
         if (n <= 0) return;
         exe[n] = 0;

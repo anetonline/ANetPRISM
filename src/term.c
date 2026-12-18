@@ -1,6 +1,6 @@
 /* ANetPRISM -- terminal layer (renderer from ANetFLIGHT/Ashline, input
  * parser after ANetDRAW's).  See term.h. */
-#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE) && !defined(__APPLE__) && !defined(__FreeBSD__)
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "OpenDoor.h"

@@ -4,7 +4,9 @@ root=pathlib.Path(__file__).resolve().parent.parent
 release=pathlib.Path(sys.argv[1]).resolve();manifest={}
 for line in (root/'util/release-binaries.sha256').read_text().splitlines():
  digest,name=line.split();assert hashlib.sha256((root/name).read_bytes()).hexdigest()==digest,name;manifest[name]=digest
-platforms={'linux-x64-static':'build-static/anetprism','linux-arm64-pi':'build-pi/anetprism','win64':'build-win/anetprism.exe','win32':'build-win32/anetprism.exe'}
+for name in ('build-freebsd/anetprism','build-macos/anetprism'): # built and tested by the GitHub workflow
+ if (root/name).exists():manifest[name]=hashlib.sha256((root/name).read_bytes()).hexdigest()
+platforms={'linux-x64-static':'build-static/anetprism','linux-arm64-pi':'build-pi/anetprism','win64':'build-win/anetprism.exe','win32':'build-win32/anetprism.exe','freebsd-x64':'build-freebsd/anetprism','macos':'build-macos/anetprism'}
 reports=[]
 for archive in sorted(release.iterdir()):
  if not archive.name.endswith(('.zip','.tar.gz')):continue
@@ -30,5 +32,5 @@ for archive in sorted(release.iterdir()):
    assert n=='FILE_ID.DIZ' or len(parts)==2 and parts[1] in (name,'README.md','FILE_ID.DIZ') or len(parts)==3 and parts[1]=='docs' and (parts[2].endswith('.md') or parts[2]=='OPENDOORS-LICENSE.txt'),n
   report.update(qualified_binary=binary,binary_sha256=digest,exact_native_qualified_bytes=True)
  reports.append(report)
-assert len(reports)==5,len(reports)
+assert len(reports)==len(manifest)+1,len(reports)  # every listed program, plus the source
 print(json.dumps(reports,indent=2))

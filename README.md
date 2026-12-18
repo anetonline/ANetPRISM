@@ -3,7 +3,7 @@
 <img width="1328" height="957" alt="image" src="https://github.com/user-attachments/assets/b728c062-6152-4372-87c3-9703ea9f5880" />
 
 
-# ANetPRISM 1.0.9
+# ANetPRISM 1.0.10
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
@@ -15,8 +15,8 @@ Hollow, the Sunspire and the Violet Reach shine again and only the Pale
 Citadel is left.
 
 ANetPRISM is a native C door built on OpenDoors. It runs on any BBS that
-writes a DOOR32.SYS (or another standard drop file), on Linux, Raspberry Pi
-and Windows.
+writes a DOOR32.SYS (or another standard drop file), on Linux, Raspberry Pi,
+Windows, FreeBSD and macOS.
 
 - **Gem battles.** Six gems, six jobs: Rubies attack, Sapphires shield,
   Emeralds heal, Topaz fuels spells, Amethyst charges the Prism Burst and
@@ -47,6 +47,11 @@ and Windows.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.0.10
+
+- **New: FreeBSD and macOS versions.** Nothing else changes; BBSes on Linux,
+  Raspberry Pi and Windows can stay on 1.0.9.
 
 ## What's new in 1.0.9
 

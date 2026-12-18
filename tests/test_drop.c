@@ -1,7 +1,7 @@
 #ifdef NDEBUG
 #error Regression assertions must remain enabled
 #endif
-#ifndef _WIN32
+#if !defined(_WIN32) && !defined(__APPLE__) && !defined(__FreeBSD__)
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "../src/dropfile.c"

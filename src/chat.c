@@ -7,7 +7,7 @@
  *   -> {"ok","players","bbses","chatting","cursor","lines":[...]}
  * Presence lasts 45 seconds, so the thread polls every 15 seconds while the
  * caller plays and every 2 seconds in the lobby. */
-#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE) && !defined(__APPLE__) && !defined(__FreeBSD__)
 #define _POSIX_C_SOURCE 200809L
 #endif
 #include "chat.h"
