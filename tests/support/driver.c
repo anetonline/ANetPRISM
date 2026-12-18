@@ -50,7 +50,7 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
         DWORD sharing=!strcmp(argv[1],"share-replace") ? FILE_SHARE_READ|FILE_SHARE_WRITE : 0;
         HANDLE h=CreateFileA(argv[2],GENERIC_READ,sharing,NULL,OPEN_EXISTING,0,NULL);
-        if(h==INVALID_HANDLE_VALUE) return 3; puts("shared"); fflush(stdout); Sleep(3000); CloseHandle(h); return 0;
+        if(h==INVALID_HANDLE_VALUE) return 3; puts("shared"); fflush(stdout); Sleep(argc>3 ? (DWORD)atoi(argv[3]) : 3000); CloseHandle(h); return 0;
 #else
         return 77;
 #endif

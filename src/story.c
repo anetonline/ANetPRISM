@@ -369,8 +369,13 @@ void story_run(Player *p)
     }
     fx_music(MUS_TITLE);
     for (;;) {
-        int k, next = p->stage < NSTAGES ? p->stage : NSTAGES - 1;
-        const EnemyDef *e = &ENEMIES[next];
+        int k, next;
+        const EnemyDef *e;
+        /* The King fell but the caller dropped before the ending: show it now,
+         * with its reward, and go on to Prism+. There is no twelfth battle. */
+        if (p->stage >= NSTAGES) { ending(p); if (!term_online()) return; fx_music(MUS_TITLE); continue; }
+        next = p->stage;
+        e = &ENEMIES[next];
         char t[100];
         (void)dirty;
         scr_clear(ATTR(GRAY, BLACK));

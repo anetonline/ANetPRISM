@@ -29,7 +29,7 @@ builds:
 
 A target whose compiler isn't installed is skipped. Then
 
-    util/make_release.sh 1.0.8
+    util/make_release.sh 1.0.9
 
 packages one archive per platform, plus the source, into `releases/`.
 

@@ -7,7 +7,7 @@ import concurrent.futures, hashlib, hmac, http.server, json, os, pathlib, subpro
 exe=str(pathlib.Path(sys.argv[1]).resolve()); checks=0
 class Hub(http.server.BaseHTTPRequestHandler):
     arrived=threading.Event()
-    calls=[]; status=200; reason='invalid_score'; dedup=set(); delay=0; board=False
+    calls=[]; status=200; reason='invalid_score'; dedup=set(); delay=0; board=False; rows=None
     def log_message(self,*a): pass
     def do_POST(self):
         body=self.rfile.read(int(self.headers['Content-Length'])); obj=json.loads(body)
@@ -22,6 +22,7 @@ class Hub(http.server.BaseHTTPRequestHandler):
         if self.board:
             mode=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)['mode'][0]
             reply=json.dumps({'game':'anetprism','mode':mode,'scores':[{'bbs':'Test','player':'Cache','score':123}]})
+            if self.rows is not None: reply='{"game":"anetprism","mode":"'+mode+'","scores":['+self.rows+']}'
             self.wfile.write((reply if self.board=='valid' else reply[:-2]).encode())
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Hub); threading.Thread(target=server.serve_forever,daemon=True).start()
 def line(name='Bad',score=1):return f'anetprism\t20261217\t{name}\t{score}\tstory\ttag\n'.encode()
@@ -119,6 +120,23 @@ try:
         Hub.board='valid';Hub.delay=2 if os.environ.get('APR_DRIVER_PREFIX') else .3;Hub.arrived.clear()
         p=subprocess.Popen([exe,'--interbbs-test'],cwd=r,stdout=subprocess.PIPE)
         assert Hub.arrived.wait(10);assert run(r,'--interbbs-test').returncode!=0;p.wait(timeout=15);assert p.returncode==0;checks+=1
+    with tempfile.TemporaryDirectory(prefix='apr-rows-') as td:
+        r=pathlib.Path(td);setup(r,b'');Hub.board='valid';cache=r/'data/interbbs-story.tsv'
+        row=lambda b,p,s,extra='':'{"bbs":%s,"player":%s,"score":%s%s}'%(json.dumps(b),json.dumps(p),s,extra)
+        good=[row('First','One',300),row('Last ]},{[ "q"','Two',100)];want=b'First\tOne\t300\nLast ]},{[ "q"\tTwo\t100\n'
+        def board(rows):
+            Hub.rows=rows;x=run(r,'--interbbs-test');return x.returncode,cache.read_bytes(),x.stdout
+        for bad in ['{}','null','7','"text"','[1,{"a":[2]}]',row('A','B','"9"'),row('A','B','1.5'),row('A','B','-1'),row('A','B','9'*40),row('','B','1'),row('A'*300,'B','1'),'{"bbs":"A","player":"B"}','{"bbs":"A","score":1}']:
+            code,data,text=board(good[0]+','+bad+','+good[1]);assert code==0 and data==want and 'Left out 1 ' in text,(bad,code,data,text)
+            checks+=1
+        assert board(','.join(good))==(0,want,'Uploaded 0 score(s).\n')
+        for rows in ('{}','null,7'):code,data,_=board(rows);assert code!=0 and data==want          # nothing usable: keep the old board
+        for rows in (good[0]+',{"bbs":"cut',good[0]+',}',good[0]+',{"a":[}'):code,data,_=board(rows);assert code!=0 and data==want,rows
+        assert board('')[:2]==(0,b'');checks+=1
+        code,data,_=board(row('N'*60,'P'*60,5,',"note":"'+'z'*5000+'"'));assert code==0 and data==b'N'*32+b'\t'+b'P'*32+b'\t5\n';checks+=1
+        code,data,_=board(','.join(row('Board %030d'%i,'Player',1000-i) for i in range(400)));lines=data.splitlines()
+        assert code==0 and 90<len(lines)<400 and all(int(x.split(b'\t')[2])==1000-i for i,x in enumerate(lines));checks+=1
+        Hub.rows=None
     with tempfile.TemporaryDirectory(prefix='apr-legacy-sync-') as td:
         r=pathlib.Path(td);setup(r,line());legacy=r/'data/interbbs-sync.lock';legacy.mkdir();os.utime(legacy,(1,1))
         assert run(r,'--sync').returncode!=0 and not Hub.calls and cursor(r)==0 and legacy.exists();checks+=1

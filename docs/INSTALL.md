@@ -7,10 +7,10 @@ Unpack the archive for your system into a folder of its own, for example
 
 | Archive | Use on |
 |---|---|
-| `anetprism_v1.0.8_linux-x64-static.tar.gz` | 64-bit Linux (any distribution - no libraries needed) |
-| `anetprism_v1.0.8_linux-arm64-pi.tar.gz` | Raspberry Pi 3 or newer running 64-bit Raspberry Pi OS, other ARM64 Linux |
-| `anetprism_v1.0.8_win64.zip` | 64-bit Windows |
-| `anetprism_v1.0.8_win32.zip` | 32-bit Windows, or if the 64-bit one won't start |
+| `anetprism_v1.0.9_linux-x64-static.tar.gz` | 64-bit Linux (any distribution - no libraries needed) |
+| `anetprism_v1.0.9_linux-arm64-pi.tar.gz` | Raspberry Pi 3 or newer running 64-bit Raspberry Pi OS, other ARM64 Linux |
+| `anetprism_v1.0.9_win64.zip` | 64-bit Windows |
+| `anetprism_v1.0.9_win32.zip` | 32-bit Windows, or if the 64-bit one won't start |
 
 On Linux, make sure the program is executable: `chmod +x anetprism`.
 

@@ -3,6 +3,7 @@
 #include "OpenDoor.h"
 #include "term.h"
 #include "ui.h"
+#include "storage.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -97,6 +98,9 @@ static void remember(const char *real, const char *shown)
 {
     FILE *f = fopen(NAMES_PATH, "a");
     if (!f) return;
+#ifndef _WIN32
+    apr_share(fileno(f), NAMES_PATH, fseek(f, 0, SEEK_END) == 0 && ftell(f) == 0);
+#endif
     fprintf(f, "%s\t%s\n", real, shown);
     fclose(f);
 }
@@ -150,7 +154,7 @@ void names_choose(const NamesHooks *h, char *out, size_t outsize)
     tidy(od_control.user_handle, alias, sizeof alias);
     if (!real[0]) snprintf(real, sizeof real, "%s", alias[0] ? alias : "Player");
 
-    NM_MKDIR("data");
+    (void)apr_directory("data");
     if (lookup(real, shown, sizeof shown, NULL, NULL) && shown[0]) {     /* asked before */
         snprintf(out, outsize, "%s", shown);
         return;

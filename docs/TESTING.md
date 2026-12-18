@@ -6,7 +6,7 @@ From a clean self-contained source checkout, on Linux:
 util/regression.sh
 ```
 
-This configures CMake, builds standalone tests and runs **all ten CTest suites**,
+This configures CMake, builds standalone tests and runs **all fourteen CTest suites**,
 including the isolated mock hub and upgrade/rollback test. Needs CMake 3.20+, a
 C99 compiler and Python 3. No production configuration is read: every persistence,
 HTTP and upgrade test uses a fresh temporary directory; all HTTP listeners bind
@@ -22,7 +22,7 @@ ctest --test-dir build-test --output-on-failure
 ```
 
 On a test machine without CMake, transfer the test executables and tests/ then
-run `python tests/run.py <binary-directory>`. This executes the same ten suites.
+run `python tests/run.py <binary-directory>`. This executes all of them except `mixed_interbbs`.
 The x86 executables can be tested using a 64-bit Python host on Windows 10 x64.
 Do not use a test_driver executable as a game executable.
 
@@ -34,6 +34,12 @@ clock-driven Daily rollover and eligibility; mouse/keyboard gestures; concurrent
 player persistence and write faults; queue/HTTP status/fault/crash/replay cases;
 original v1.0.7 upgrade/rollback with 550 players and checkpoints; inherited
 kernel handles; multiprocess locking/sharing; legacy and damaged-file integrity.
+The
+`finale` suite runs the real Story code through a drop in the last battle;
+`history` checks that score snapshots stay bounded; `permissions` checks that
+files made by another account stay usable. Run the last one as root for its
+two-account cases (the Linux CI job does):
+`sudo python3 tests/permissions.py build-regression/test_driver`.
 The baseline reproduction is `python tests/baseline.py <original-driver>`.
 
 `tests/legacy-v107/` contains byte-identical persistence sources and headers from
@@ -66,14 +72,13 @@ instruments the current driver, not curl itself. GitHub Actions configuration is
 provided in .github/workflows.
 
 
-The standard CTest workflow now includes an eleventh suite, `mixed_interbbs`.
-It reproducibly builds the complete unchanged baseline client plus the current
+The `mixed_interbbs` suite reproducibly builds the complete unchanged baseline client plus the current
 client, then runs a four-BBS loopback network with signing, all three score
 modes, bidirectional chat/cache visibility, staggered upgrades, retry/dedup,
 quarantine/replay and rollback. It compares 1,461 same-date Daily definitions.
 This suite needs full OpenDoors builds, CMake, `cc` and the platform HTTP helper;
-the standalone ten-suite `tests/run.py` qualification remains available on native
-hosts. See INTERBBS-COMPATIBILITY-v1.0.8.md for scope and executed results.
+the standalone `tests/run.py` qualification remains available on native
+hosts. See INTERBBS-COMPATIBILITY.md for scope and executed results.
 
 Optional actual Linux OpenDoors integration with an already-qualified full binary:
 
@@ -88,7 +93,7 @@ created by the focused mixed_interbbs CTest in build-test/mixed-clients. It does
 not configure a production BBS or contact a hub. Archive verification after packaging:
 
 ```
-python3 util/inspect_release.py releases/anetprism_v1.0.8
+python3 util/inspect_release.py releases/anetprism_v1.0.9
 ```
 
 It compares each packaged program with `util/release-binaries.sha256`.

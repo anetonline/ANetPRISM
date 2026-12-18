@@ -84,7 +84,7 @@ static void draw_title(const Player *p, int sel, unsigned t)
     scr_center(21, MENU[sel].hint, ATTR(LCYAN, BLACK));
     /* the status line: who, story progress, today's daily */
     today_text(d, sizeof d);
-    if (p->tier) snprintf(s, sizeof s, "%s \xFA Prism+%d \xFA battle %d/%d", p->name, p->tier, p->stage + 1, NSTAGES);
+    if (p->tier && p->stage < NSTAGES) snprintf(s, sizeof s, "%s \xFA Prism+%d \xFA battle %d/%d", p->name, p->tier, p->stage + 1, NSTAGES);
     else if (p->stage >= NSTAGES) snprintf(s, sizeof s, "%s \xFA the world is restored", p->name);
     else snprintf(s, sizeof s, "%s \xFA %s \xFA battle %d/%d", p->name, REGIONS[ENEMIES[p->stage].region].name, p->stage + 1, NSTAGES);
     scr_put(2, 1, s, ATTR(GRAY, BLACK));

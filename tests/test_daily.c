@@ -46,5 +46,5 @@ int main(void){Player p;int mode,i,found;
  save_ok=0;daily_run(&p);assert(p.daily_date==20261216 && p.daily_score==123);
  memset(&p,0,sizeof p);phase=0;day=20261217;online=1;save_ok=1;rank_value=0;total_value=0;dialog_count=0;
  daily_run(&p);found=0;for(i=0;i<dialog_count;i++)if(!strcmp(dialog_text[i],"Not ranked: score must be above zero."))found=1;
- assert(found);for(i=0;i<dialog_count;i++)assert(strstr(dialog_text[i],"#1 of 0")==NULL);
+ assert(found);for(i=0;i<dialog_count;i++)assert(!strstr(dialog_text[i],"#1 of 0") && !strstr(dialog_text[i],"Sent to"));
  puts("daily intro/gameplay/results midnight, next day, practice, cancellation and failed start: PASS");return 0;}

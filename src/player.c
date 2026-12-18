@@ -171,7 +171,7 @@ static int visit_players(int (*visit)(const Player *, void *), void *ctx)
     int ok=1;
 #ifdef _WIN32
     WIN32_FIND_DATAA ent; HANDLE d=FindFirstFileA(PDIR "/*.ply", &ent);
-    if(d==INVALID_HANDLE_VALUE) return GetLastError()==ERROR_FILE_NOT_FOUND;
+    if(d==INVALID_HANDLE_VALUE) return GetLastError()==ERROR_FILE_NOT_FOUND || GetLastError()==ERROR_PATH_NOT_FOUND;   /* nobody has played yet */
     do {
         const char *nm=ent.cFileName;
 #else
@@ -296,9 +296,61 @@ static int reserve_names(const char *previous,size_t previous_len,const char *cu
 done:free(existing);free(names);free(out);return ok;
 }
 
+/* Every changed index leaves a snapshot, so the folder would grow for ever. Keep
+ * the oldest (the index as it was before the first rebuild, the one that can hold
+ * rows no player file has), the newest HISTORY_KEEP, and the one just recorded.
+ * Only files this door named are ever touched. */
+#define HISTORY_DIR "data/scores-history"
+#define HISTORY_KEEP 20
+typedef struct { char name[70]; time_t when; } Snapshot;
+static int cmp_snapshot(const void *a,const void *b)
+{
+    const Snapshot *x=a,*y=b;
+    return x->when<y->when ? -1 : x->when>y->when ? 1 : strcmp(x->name,y->name);
+}
+static void prune_history(const char *current)
+{
+    Snapshot *list=NULL; size_t n=0,cap=0,i; int ok=1; char path[200];
+#ifdef _WIN32
+    WIN32_FIND_DATAA ent; HANDLE d=FindFirstFileA(HISTORY_DIR "/*.tsv",&ent);
+    if(d==INVALID_HANDLE_VALUE) return;
+    do {
+        const char *nm=ent.cFileName;
+#else
+    struct dirent *ent; DIR *d=opendir(HISTORY_DIR);
+    if(!d) return;
+    while((ent=readdir(d))!=NULL) {
+        const char *nm=ent->d_name;
+#endif
+        struct stat st;
+        if(strlen(nm)!=68 || strspn(nm,"0123456789abcdef")!=64 || strcmp(nm+64,".tsv")) continue;
+        snprintf(path,sizeof path,HISTORY_DIR "/%.68s",nm);
+        if(stat(path,&st)) continue;
+        if(n==cap) {
+            size_t next=cap ? cap*2 : 64; Snapshot *b=realloc(list,next*sizeof *list);
+            if(!b) {ok=0;break;}
+            list=b;cap=next;
+        }
+        snprintf(list[n].name,sizeof list[n].name,"%.68s",nm); list[n++].when=st.st_mtime;
+#ifdef _WIN32
+    } while(FindNextFileA(d,&ent));
+    FindClose(d);
+#else
+    }
+    closedir(d);
+#endif
+    if(ok && n>HISTORY_KEEP+1) {
+        qsort(list,n,sizeof *list,cmp_snapshot);
+        for(i=1;i<n-HISTORY_KEEP;i++) if(strncmp(list[i].name,current,64)) {
+            snprintf(path,sizeof path,HISTORY_DIR "/%s",list[i].name); (void)remove(path);
+        }
+    }
+    free(list);
+}
+
 int scores_rebuild(void)
 {
-    AprLock l=APR_LOCK_INIT; IndexText text={NULL,0,0}; int ok; char *previous=NULL; size_t previous_len=0;
+    AprLock l=APR_LOCK_INIT; IndexText text={NULL,0,0}; int ok; char *previous=NULL,snapshot[65]=""; size_t previous_len=0;
     if(!apr_lock(&l,INDEX_LOCK ".guard",3000)) return 0;
     /* Preserve every previous index, including orphan/historical rows. A content
      * address avoids repeated copies without ever overwriting prior evidence. */
@@ -310,7 +362,9 @@ int scores_rebuild(void)
         if(fclose(f)) {free(old); apr_unlock(&l); return 0;}
         sha_hex(old,(size_t)n,hash); if(!apr_directory("data/scores-history")) {free(old); apr_unlock(&l); return 0;}
         snprintf(path,sizeof path,"data/scores-history/%s.tsv",hash);
-        if(!apr_atomic_bytes(path,old,(size_t)n)) {free(old); apr_unlock(&l); return 0;}
+        { struct stat st; /* already kept: leave its date, which says when it was first seen */
+          if((stat(path,&st) || (long)st.st_size!=n) && !apr_atomic_bytes(path,old,(size_t)n)) {free(old); apr_unlock(&l); return 0;} }
+        strcpy(snapshot,hash);
         old[n]=0; previous=old; previous_len=(size_t)n;
       } else if(errno!=ENOENT) {apr_unlock(&l); return 0;}
     }
@@ -321,6 +375,7 @@ int scores_rebuild(void)
         if(ok && !apr_fault("index_replace")) ok=apr_atomic(INDEX,text.s ? text.s : "");
         else ok=0;
     }
+    if(ok && *snapshot) prune_history(snapshot);
     free(previous); free(text.s); apr_unlock(&l); return ok;
 }
 

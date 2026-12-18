@@ -17,7 +17,7 @@
 #include "storage.h"
 #include "sha256.h"
 #include "game.h"
-#define APR_VERSION_W L"1.0.8"
+#define APR_VERSION_W L"1.0.9"
 #include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
@@ -177,7 +177,7 @@ static char *slurp(const char *path, long max)
 }
 
 static int write_atomic(const char *path, const char *text, int private_file)
-{ (void)private_file; return apr_atomic(path,text); }
+{ return private_file ? apr_atomic_private(path,text) : apr_atomic(path,text); }
 
 int ibbs_load_cfg(IbbsCfg *c)
 {
@@ -368,6 +368,9 @@ int ibbs_queue_date(const char *player, long score, const char *board,long date)
     {
         long long start;
         if(seek64(f,0,SEEK_END) || (start=tell64(f))<0) {fclose(f); apr_unlock(&queue_lock); return 0;}
+#ifndef _WIN32
+        apr_share(fileno(f),IBBS_OUTBOX,start==0);
+#endif
         if(start && (seek64(f,start-1,SEEK_SET) || fgetc(f)!='\n')) {fclose(f); apr_unlock(&queue_lock); return 0;}
         if(seek64(f,0,SEEK_END)) {fclose(f); apr_unlock(&queue_lock); return 0;}
         if(date) { /* local puzzle date only; the hub wire format is unchanged */
@@ -485,7 +488,7 @@ static int fetch_board(const IbbsCfg *c, const char *mode)
     char url[400], *reply, *p, text[8192], gm[64], path[64];
     long st;
     size_t used = 0;
-    int ok = 0;
+    int ok = 0, kept = 0, skipped = 0;
     snprintf(url, sizeof url, "%s/v1/leaderboard?game=%s&mode=%s", c->url, c->game, mode);
     reply = ibbs_http(url, NULL, NULL, &st);
     if (!reply) return 0;
@@ -494,37 +497,45 @@ static int fetch_board(const IbbsCfg *c, const char *mode)
     if (st != 200 || !ibbs_json_str(reply, "game", gm, sizeof gm) || strcmp(gm, c->game) ||
         !ibbs_json_str(reply, "mode", gm, sizeof gm) || strcmp(gm, mode) || !(p = strstr(reply, "\"scores\""))) { free(reply); return 0; }
     text[0] = 0;
-    /* walk the array object by object, honoring strings */
+    /* Walk the array value by value, honoring strings. A reply that is cut off or
+     * isn't an array keeps the old cache; a row this version can't use (a missing
+     * or odd field) is only left out, so it can't hide everyone else's scores. */
     p = strchr(p, '[');
-    if(!p) {free(reply); return 0;}
+    if (!p) { free(reply); return 0; }
     p++;
-    while (*p) {
-        char *o = strchr(p, '{'), *e, obj[600];
-        int depth = 0, instr = 0;
-        IbbsRow r;
+    for (;;) {
+        char *o, *e, was, bbs[256], player[256], *q;
+        int depth = 0, instr = 0, n;
         long long sc;
-        int n;
-        while(isspace((unsigned char)*p) || *p==',') p++;
-        if(*p==']') break;
-        o=p;
-        if(*o!='{') {free(reply); return 0;}
+        while (isspace((unsigned char)*p) || *p == ',') p++;
+        if (*p == ']') break;
+        o = p;
         for (e = o; *e; e++) {
             if (instr) { if (*e == '\\' && e[1]) e++; else if (*e == '"') instr = 0; }
             else if (*e == '"') instr = 1;
-            else if (*e == '{') depth++;
-            else if (*e == '}' && --depth == 0) break;
+            else if (*e == '{' || *e == '[') depth++;
+            else if ((*e == '}' || *e == ']') && depth) depth--;
+            else if (!depth && (*e == ',' || *e == ']' || *e == '}')) break;
         }
-        if (!*e || (size_t)(e - o)+1 >= sizeof obj) {free(reply); return 0;}
-        memcpy(obj, o, (size_t)(e - o + 1));
-        obj[e - o + 1] = 0;
-        p = e + 1;
-        if (!ibbs_json_str(obj, "bbs", r.bbs, sizeof r.bbs) || !ibbs_json_str(obj, "player", r.player, sizeof r.player) || !ibbs_json_num(obj, "score", &sc) || sc<0) {free(reply); return 0;}
-        { char *q; for (q = r.bbs; *q; q++) if (*q == '\t') *q = ' '; for (q = r.player; *q; q++) if (*q == '\t') *q = ' '; }
-        n = snprintf(text + used, sizeof text - used, "%s\t%s\t%lld\n", r.bbs, r.player, sc);
-        if (n < 0 || (size_t)n >= sizeof text - used) {free(reply); return 0;}
-        used += (size_t)n;
+        if (!*e || *e == '}') { free(reply); return 0; }
+        was = *e; *e = 0;
+        if (*o == '{' && ibbs_json_str(o, "bbs", bbs, sizeof bbs) && ibbs_json_str(o, "player", player, sizeof player)
+            && *bbs && *player && ibbs_json_num(o, "score", &sc) && sc >= 0) {
+            for (q = bbs; *q; q++) if (*q == '\t') *q = ' ';
+            for (q = player; *q; q++) if (*q == '\t') *q = ' ';
+            n = snprintf(text + used, sizeof text - used, "%.32s\t%.32s\t%lld\n", bbs, player, sc);
+            if (n > 0 && (size_t)n < sizeof text - used) { used += (size_t)n; kept++; }
+            else text[used] = 0;                /* full: the board shows far fewer rows than this */
+        } else skipped++;
+        *e = was;
+        p = e;
     }
-    if(*p!=']') {free(reply); return 0;}
+    if (skipped) {
+        char num[24];
+        snprintf(num, sizeof num, "%d", skipped);
+        say("Left out %s leaderboard row(s) that could not be read.\n", num);
+        if (!kept) { free(reply); return 0; }   /* nothing usable: keep the old board */
+    }
     ok = write_atomic(path, text, 0);
     free(reply);
     return ok;

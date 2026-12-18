@@ -12,6 +12,10 @@ int apr_directory(const char *path);
 int apr_sync_dir(const char *path);
 int apr_atomic_bytes(const char *path, const void *data, size_t n);
 int apr_atomic(const char *path, const char *text);
+int apr_atomic_private(const char *path, const char *text);   /* a new file is owner-only */
+/* Let the account that owns the folder use a file another account made there.
+ * fresh: this process just created it. No-op on Windows (ACLs are inherited). */
+void apr_share(int fd, const char *path, int fresh);
 int apr_number(const char *s, long *n);
 /* Faults exist only in regression binaries, never in release builds. */
 #ifdef APR_FAULT_TESTING

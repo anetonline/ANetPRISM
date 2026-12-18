@@ -1,17 +1,21 @@
-# Upgrading to ANetPRISM 1.0.8
+# Upgrading to ANetPRISM 1.0.9
+
+**From 1.0.8:** stop every node and sync job, back up, replace the program, and
+start again. Nothing is converted. **From 1.0.7 or earlier:** follow all of this
+page.
 
 ## Stop and back up
 
 Stop **every ANetPRISM node and every scheduled/background synchronization job**
-before replacing binaries. Wait for their processes to exit. Mixed 1.0.7/1.0.8
+before replacing binaries. Wait for their processes to exit. Mixed 1.0.7 and later
 processes **sharing the same local installation/data directory** are unsafe:
 the versions use different local lock implementations. A coordinated restart
 of that installation is required, including when rolling back.
 
-**Separate BBS installations may run v1.0.7 and v1.0.8 simultaneously** in the
+**Separate BBS installations may run v1.0.7, v1.0.8 and v1.0.9 simultaneously** in the
 same InterBBS community. The existing network protocol and hub configuration
 are retained; sysops do not need to upgrade together. See
-[InterBBS compatibility](INTERBBS-COMPATIBILITY-v1.0.8.md) for executed coverage.
+[InterBBS compatibility](INTERBBS-COMPATIBILITY.md) for executed coverage.
 
 Back up the **complete installation**, including the executable, data/, hub/,
 names.dat, player files, scores.tsv, outbox, cursor, cached leaderboards,
@@ -26,18 +30,19 @@ the executable and desired documentation into the existing installation. Do not
 replace data/, hub/ or sysop configuration. Release archives do not include
 installation-specific player data, score queues, checkpoints or credentials.
 No conversion is required. Keep the executable's existing working directory.
-Check `anetprism --version` (Windows: `anetprism.exe --version`) reports 1.0.8.
+Check `anetprism --version` (Windows: `anetprism.exe --version`) reports 1.0.9.
 
-**Linux and Raspberry Pi:** run `anetprism --sync` (including from cron) and
-`anetprism --rebuild-scores` as the same user the BBS runs the door as, not as
-root or your own login. New files are readable only by the user who creates them.
-If another user creates them first, the door may turn away new players and stop
-queueing InterBBS scores; existing player files are not changed. To repair it,
+**Linux and Raspberry Pi:** `data/` and `hub/` should belong to the user the BBS
+runs the door as. `anetprism --sync` (including from cron) and
+`anetprism --rebuild-scores` are best run as that user; run as root, they give
+the files they make to whoever owns the folder. 1.0.8 could leave files there
+that the door couldn't open, so that new players were turned away or InterBBS
+scores stopped. To repair that, run both commands once as root with 1.0.9, or
 give everything under `data/` back to the BBS user with `chown`.
 
 After stopping all old processes, inspect old `data/interbbs-sync.lock` and
 `data/players/*.lock` **directories**. Old sync locks have no verifiable PID;
-1.0.8 refuses to guess whether an old worker is alive. Remove an abandoned
+1.0.8 and later refuse to guess whether an old worker is alive. Remove an abandoned
 legacy directory only after confirming all old workers/nodes are stopped.
 Do not remove persistent `*.guard` **files**: deleting one can split a kernel
 lock between different inodes while another process holds or acquires it.
@@ -53,8 +58,11 @@ Ranking positions may improve because all eligible players are now considered.
 Earned values must not change merely because the binary was upgraded.
 
 Local player files are authoritative. Before rebuilding an existing index,
-1.0.8 saves its original bytes under `data/scores-history/<SHA256>.tsv` and
-writes `data/scores-reconciliation.txt`. Compare old snapshots with the current
+1.0.8 and later save its original bytes under `data/scores-history/<SHA256>.tsv` and
+writes `data/scores-reconciliation.txt`. 1.0.9 keeps the
+oldest snapshot, which is the index from before the first rebuild, and the newest
+20, and removes others; copy any you want to keep elsewhere before upgrading.
+Compare old snapshots with the current
 index if you have orphan, duplicate, corrupt or missing rows. Missing player
 files cannot be reconstructed from a score row alone; preserve that evidence
 and recover the player from your backup. An unreadable/invalid record fails
@@ -97,16 +105,16 @@ before any manual repair. Unknown legacy locks also require explicit inspection.
 ## Rollback
 
 Stop all nodes and sync workers first. The automated upgrade suite verifies that
-1.0.7 reads unchanged records and records saved by 1.0.8, including an existing
+1.0.7 reads unchanged records and records saved by the current version, including an existing
 player's additional earned career/shards. Player-file keys and outbox layout
 are unchanged. Immediate binary rollback and player-record rollback after saves
 are therefore tested in isolation.
 
 **Queue rollback is more limited.** 1.0.7 does not understand quarantine or its
-replay command. If 1.0.8 advanced past a rejected record, that record stays in
-quarantine and must be retained for 1.0.8 replay; 1.0.7 will not upload it. Do not
+replay command. If a later version advanced past a rejected record, that record stays in
+quarantine and must be retained for replay; 1.0.7 will not upload it. Do not
 reset the cursor or rewrite the outbox to make the old worker see it. Prefer
-keeping synchronization stopped until 1.0.8 is available again. A full restore
+keeping synchronization stopped until 1.0.8 or later is available again. A full restore
 of the pre-upgrade backup rolls back all post-upgrade gameplay and may lose new
 progress; preserve the current installation before restoring anything. Never
 mix a restored cursor with an unrelated/reordered outbox.

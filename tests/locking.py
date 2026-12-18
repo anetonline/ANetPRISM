@@ -32,6 +32,9 @@ with tempfile.TemporaryDirectory(prefix='apr-locks-') as td:
    p=owner(sharing,str(record))
    assert run('load','LockPlayer').stdout.strip()==('-1' if sharing=='share' else '1')
    assert run('save','LockPlayer','999').returncode!=0;p.wait();assert record.read_bytes()==before
+  # A short read by another node only delays the save.
+  for _ in range(5):
+   p=owner('share-replace',str(record),'300');assert run('advance','LockPlayer').returncode==0;p.wait()
   assert run('advance','LockPlayer').returncode==0
  else:
   before=record.read_bytes();record.chmod(0)

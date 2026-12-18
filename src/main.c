@@ -18,6 +18,7 @@
 #include "title.h"
 #include "chat.h"
 #include "ibbs.h"
+#include "storage.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -164,11 +165,7 @@ int main(int argc, char *argv[])
 {
     char name[64];
     go_home(argc, argv);
-#ifdef _WIN32
-    _mkdir("data");
-#else
-    mkdir("data", 0755);
-#endif
+    (void)apr_directory("data");
     if (argc == 2 && (!strcmp(argv[1], "--version") || !strcmp(argv[1], "-V"))) {
         printf("ANetPRISM v%s\n", APR_VERSION);
         return 0;

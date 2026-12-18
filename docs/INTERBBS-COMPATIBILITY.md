@@ -1,6 +1,6 @@
-# InterBBS compatibility: v1.0.8
+# InterBBS compatibility: v1.0.7, v1.0.8 and v1.0.9
 
-Separate BBS installations can upgrade independently. v1.0.7 and v1.0.8 retain
+Separate BBS installations can upgrade independently. v1.0.7, v1.0.8 and v1.0.9 retain
 the same InterBBS wire protocol, enrollment identity and configuration. Sharing
 one local data directory between different versions is unsupported: stop all
 nodes and sync workers of that installation for its upgrade or rollback.
@@ -8,8 +8,9 @@ nodes and sync workers of that installation for its upgrade or rollback.
 ## Executed qualification
 
 On Linux x86-64, CTest `mixed_interbbs` passed. The test builds the **complete,
-unmodified v1.0.7 application from commit 489bbc0**, and the complete v1.0.8
-application. The archived original CMakeLists.txt and src/ bytes are retained
+unmodified v1.0.7 application from commit 489bbc0**, and the complete current
+application. The results below were first recorded with v1.0.8; the same test
+passes with v1.0.9, which sends exactly what v1.0.8 sends. The archived original CMakeLists.txt and src/ bytes are retained
 in tests/legacy-v107/full; full-source-sha256.json records their provenance.
 They were compared byte for byte with `git show 489bbc0:<path>`. Unchanged
 OpenDoors sources are copied into the isolated baseline build directory.
@@ -92,8 +93,8 @@ Available Git history has one introduction of this protocol (8a48f30). No distin
 earlier-version executable/protocol release was available for additional native
 interoperability qualification; compatibility with untested historical releases
 is not claimed. How the hub dates a Daily score that is uploaded late was not
-tested; v1.0.8 does not change what is sent.
+tested; v1.0.8 and v1.0.9 do not change what is sent.
 
-Conclusion: mixed v1.0.7/v1.0.8 clients interoperate in the isolated mock-hub
+Conclusion: mixed v1.0.7 and later clients interoperate in the isolated mock-hub
 test, subject to the hub limitation above. Each installation must still be fully
 stopped for its own upgrade.

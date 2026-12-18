@@ -3,7 +3,7 @@
 <img width="1328" height="957" alt="image" src="https://github.com/user-attachments/assets/b728c062-6152-4372-87c3-9703ea9f5880" />
 
 
-# ANetPRISM 1.0.8
+# ANetPRISM 1.0.9
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
@@ -48,6 +48,26 @@ and Windows.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
 
+## What's new in 1.0.9
+
+- **The finale can't get stuck.** If a caller dropped just as the Hueless
+  King fell, choosing Story and then Fight afterwards crashed the door
+  every time. They now get the ending they missed, with its career points,
+  and go on to Prism+. Players already stuck are freed the next time they
+  open Story.
+- **Linux and Raspberry Pi: `--sync` and `--rebuild-scores` are safe to run
+  as root or another user.** The files they make now stay usable by the
+  account the BBS runs the door as. Before, they could turn away new
+  players and stop InterBBS scores from going out.
+- **One bad row can't hide an InterBBS board.** A row the door can't read
+  is left out, and the rest are shown.
+- **Windows:** a save no longer fails because another node was reading the
+  same file at that moment.
+- `data/scores-history/` no longer grows for ever: it keeps the oldest
+  score list and the newest 20.
+- A Daily Prism run that scores nothing no longer says it was sent to the
+  InterBBS board.
+
 ## What's new in 1.0.8
 
 Reliability maintenance for player-file protection, complete local rankings,
@@ -56,9 +76,9 @@ InterBBS records. Gameplay, artwork, sound and music are unchanged.
 
 **Upgrading:** stop all nodes and synchronization jobs, back up the entire
 installation, and follow [docs/UPGRADING.md](docs/UPGRADING.md). Never run 1.0.7 and
-1.0.8 against the same `data/` folder. Separate BBSes can run either version and
-still share InterBBS scores and the lobby; see
-[InterBBS compatibility](docs/INTERBBS-COMPATIBILITY-v1.0.8.md).
+a later version against the same `data/` folder. Separate BBSes can run any of
+them and still share InterBBS scores and the lobby; see
+[InterBBS compatibility](docs/INTERBBS-COMPATIBILITY.md).
 
 ## What's new in 1.0.7
 

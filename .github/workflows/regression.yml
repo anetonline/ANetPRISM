@@ -6,6 +6,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: util/regression.sh
+      - name: Two-account file access
+        run: sudo python3 tests/permissions.py build-regression/test_driver
   windows:
     runs-on: windows-latest
     steps:

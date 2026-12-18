@@ -179,7 +179,7 @@ static void results(Daily *d, int finished)
     } else if (d->practice) L[n++] = "Practice run: today's score is already in.";
     else {
         L[n++] = "Not ranked: score must be above zero.";
-        snprintf(l3, sizeof l3, "+%ld career points.%s", d->score / 20, ibbs_enabled() ? " Sent to the InterBBS board." : "");
+        snprintf(l3, sizeof l3, "+%ld career points.", d->score / 20);
         L[n++] = l3;
     }
     if (!finished && !d->practice) L[n++] = "(You stopped early: this is today's scored run.)";
