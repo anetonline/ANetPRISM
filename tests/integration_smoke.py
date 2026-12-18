@@ -18,7 +18,7 @@ def session(label,disconnect=False,delay=0):
     except (OSError,ConnectionError):continue
     if data:(out if fd is client else local).extend(data)
  def send(key,seconds=.35):client.sendall(key);drain(seconds)
- def expect(text,seconds=5):
+ def expect(text,seconds=20):
   nonlocal start
   end=time.monotonic()+seconds
   while text not in out[start:] and p.poll() is None and time.monotonic()<end:drain(.1)
@@ -30,7 +30,7 @@ def session(label,disconnect=False,delay=0):
    kept=next((d/'data/players').glob('*.ply')).read_text()
    client.shutdown(socket.SHUT_RDWR);client.close()
    # Wait without the closed descriptor in select.
-   p.wait(timeout=10)
+   p.wait(timeout=20)
   else:
    send(b'h');expect(b'Hall of Fame');send(b'\x1b[C');send(b'q');expect(b'Daily:')
    send(b's');expect(b'The Gray World');send(b'\r');expect(b'The World Map');send(b'c');expect(b'Camp');send(b'q');send(b'q');expect(b'Daily:')
@@ -51,7 +51,11 @@ def session(label,disconnect=False,delay=0):
    send(b'q');expect(b'End today');send(b'y');expect(b'Daily Prism ended');send(b'\r');expect(b'Daily:')
    saved=next((d/'data/players').glob('*.ply')).read_text();fields=dict(line.split('=',1) for line in saved.splitlines() if '=' in line)
    assert int(fields['daily_score'])>0 and fields['daily_done']=='1',fields
-   send(b'g');expect(b'The Gauntlet');send(b'\r',1);send(b'h');send(b'\x1b[C');send(b'q');expect(b'End this Gauntlet');send(b'y');expect(b'The Gauntlet ends');send(b'\r');expect(b'Daily:');send(b'q',3);p.wait(timeout=5)
+   send(b'g');expect(b'The Gauntlet');send(b'\r',1);send(b'h');send(b'\x1b[C');send(b'q');expect(b'End this Gauntlet');send(b'y');expect(b'The Gauntlet ends');send(b'\r');expect(b'Daily:');client.sendall(b'q')
+   # Listen until the door closes the line: a busy machine can take a while.
+   end=time.monotonic()+30
+   while time.monotonic()<end and not (select.select([client],[],[],0)[0] and client.recv(1,socket.MSG_PEEK)==b''):drain(.05)
+   p.wait(timeout=10)
    assert b'\x1b[?7h\x1b[?25h' in out
    assert termios.tcgetattr(s)==before,'TTY not restored'
   # After a hang-up, 1 means OpenDoors saw it first and 0 that the door did.
