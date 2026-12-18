@@ -3,7 +3,7 @@
 <img width="1328" height="957" alt="image" src="https://github.com/user-attachments/assets/b728c062-6152-4372-87c3-9703ea9f5880" />
 
 
-# ANetPRISM 1.0.7
+# ANetPRISM 1.0.8
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
@@ -47,6 +47,18 @@ and Windows.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.0.8
+
+Reliability maintenance for player-file protection, complete local rankings,
+Daily Prism midnight handling, native session locks, and recoverable rejected
+InterBBS records. Gameplay, artwork, sound and music are unchanged.
+
+**Upgrading:** stop all nodes and synchronization jobs, back up the entire
+installation, and follow [docs/UPGRADING.md](docs/UPGRADING.md). Never run 1.0.7 and
+1.0.8 against the same `data/` folder. Separate BBSes can run either version and
+still share InterBBS scores and the lobby; see
+[InterBBS compatibility](docs/INTERBBS-COMPATIBILITY-v1.0.8.md).
 
 ## What's new in 1.0.7
 

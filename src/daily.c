@@ -23,6 +23,8 @@ typedef struct {
     Play pl;
     Player *p;
     int rule, moves, practice;
+    long date;
+    char date_text[32];
     long score, best_combo;
     int combo;
     char log[80];
@@ -51,7 +53,7 @@ static void redraw(void *ctx)
     const DailyRule *r = &DAILY_RULES[d->rule];
     scr_clear(ATTR(GRAY, BLACK));
     ui_buttons_reset();
-    today_text(day, sizeof day);
+    snprintf(day,sizeof day,"%s",d->date_text);
     snprintf(t, sizeof t, "Daily Prism%s", d->practice ? " (practice)" : "");
     ui_header(t, day, YELLOW);
     play_draw(&d->pl);
@@ -74,7 +76,7 @@ static void redraw(void *ctx)
     snprintf(t, sizeof t, "%d", d->moves);
     scr_put(PX + 25, 14, t, ATTR(d->moves <= 5 ? LRED : WHITE, BLACK));
     if (d->best_combo > 1) { snprintf(t, sizeof t, "Best cascade x%ld", d->best_combo); scr_put(PX, 17, t, ATTR(LMAGENTA, BLACK)); }
-    if (d->practice && d->p->daily_date == today_utc() && d->p->daily_done) {
+    if (d->practice && d->p->daily_date == d->date && d->p->daily_done) {
         ui_comma(d->p->daily_score, t, sizeof t);
         scr_put(PX, 18, "Today's scored run:", ATTR(DGRAY, BLACK));
         scr_put(PX + 20, 18, t, ATTR(GRAY, BLACK));
@@ -125,7 +127,7 @@ static void on_step(void *ctx, const Clear *c, int step)
 
 static void setup_board(Daily *d)
 {
-    long day = today_utc();
+    long day = d->date;
     Board *b = &d->pl.b;
     int x, y, n;
     board_seed(b, (uint32_t)(day * 2654435761u) ^ 0x5eed1e55u);
@@ -147,9 +149,8 @@ static void results(Daily *d, int finished)
     char t[100], sc[32];
     const char *L[7];
     char l0[80], l1[80], l2[80], l3[80];
-    int n = 0, rank = 0, total = 0, i;
-    long today = today_utc();
-    ScoreRow rows[200];
+    int n = 0, rank = 0, total = 0;
+    long today = d->date;
     ui_comma(d->score, sc, sizeof sc);
     if (term_online()) redraw(d);           /* clear away any dialog under the results */
     if (!d->practice) {
@@ -159,11 +160,10 @@ static void results(Daily *d, int finished)
         p->daily_score = d->score;
         if (d->score > p->daily_best) p->daily_best = d->score;
         player_save(p);
-        ibbs_queue(p->name, d->score, IBBS_DAILY);
+        ibbs_queue_date(p->name, d->score, IBBS_DAILY,d->date);
         ibbs_nudge();
         record_career(p, d->score / 20);
-        total = scores_load(rows, 200, 1);
-        for (i = 0; i < total; i++) if (!strcmp(rows[i].name, p->name)) { rank = i + 1; break; }
+        rank = scores_daily_rank(p->name,d->score,d->date,&total);
         if (finished) fx_jingle(1);
     }
     if (!term_online()) return;
@@ -177,6 +177,11 @@ static void results(Daily *d, int finished)
         snprintf(l3, sizeof l3, "+%ld career points.%s", d->score / 20, ibbs_enabled() ? " Sent to the InterBBS board." : "");
         L[n++] = l3;
     } else if (d->practice) L[n++] = "Practice run: today's score is already in.";
+    else {
+        L[n++] = "Not ranked: score must be above zero.";
+        snprintf(l3, sizeof l3, "+%ld career points.%s", d->score / 20, ibbs_enabled() ? " Sent to the InterBBS board." : "");
+        L[n++] = l3;
+    }
     if (!finished && !d->practice) L[n++] = "(You stopped early: this is today's scored run.)";
     L[n++] = "";
     L[n++] = "A new Daily Prism arrives at midnight UTC.";
@@ -192,10 +197,13 @@ void daily_run(Player *p)
     uint64_t last_key, anim = 0;
     memset(d, 0, sizeof *d);
     d->p = p;
-    d->rule = daily_rule_today();
+    d->date=today;
+    { static const char *days[]={"Sun","Mon","Tue","Wed","Thu","Fri","Sat"};
+      static const char *months[]={"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};
+      snprintf(d->date_text,sizeof d->date_text,"%s %s %ld",days[(days_since_epoch(today)+4)%7],months[today/100%100-1],today%100); }
+    d->rule = (int)(days_since_epoch(d->date) % NDAILY);
     d->moves = DAILY_MOVES;
-    if (p->daily_date != today) { p->daily_date = today; p->daily_done = 0; p->daily_score = 0; player_save(p); }
-    d->practice = p->daily_done;
+    d->practice = p->daily_date==today && p->daily_done;
     {
         const char *L[8];
         char l1[80], l2[80];
@@ -213,7 +221,7 @@ void daily_run(Player *p)
         k = ui_dialog("The Daily Prism", L, n, YELLOW, 0, -1);
         if (k == KEY_HANGUP || k == KEY_ESC || k == 'q' || k == 'Q') return;
     }
-    if (!d->practice) { p->daily_done = 1; p->daily_score = 0; player_save(p); }   /* the attempt starts now */
+    if (!d->practice) { Player before=*p; p->daily_date=d->date; p->daily_done = 1; p->daily_score = 0; if(!player_save(p)) {*p=before; return;} }   /* the attempt starts now */
     setup_board(d);
     play_init(&d->pl, 2, 4, redraw, d);
     d->pl.frame_color = YELLOW;

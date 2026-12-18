@@ -14,9 +14,10 @@
 #endif
 #include <stddef.h>
 #include "ibbs.h"
+#include "storage.h"
 #include "sha256.h"
 #include "game.h"
-#define APR_VERSION_W L"1.0.0"
+#define APR_VERSION_W L"1.0.8"
 #include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
@@ -40,6 +41,14 @@
 #define RMDIR(p) rmdir(p)
 #endif
 
+#ifdef _WIN32
+#include <io.h>
+#define seek64 _fseeki64
+#define tell64 _ftelli64
+#else
+#define seek64 fseeko
+#define tell64 ftello
+#endif
 #define CURSOR_FILE "data/interbbs-sync.cursor"
 #define LOCK_DIR    "data/interbbs-sync.lock"
 
@@ -57,7 +66,7 @@ static void say(const char *fmt, const char *a)
 
 /* Background syncs print nowhere, so the last result is kept in a file
  * the sysop can read (PUMPKO keeps hub/sync-windows-error.log the same way). */
-static void write_log(int rc)
+static int write_log(int rc)
 {
     char text[2200];
     time_t t = time(NULL);
@@ -65,7 +74,7 @@ static void write_log(int rc)
     snprintf(text, sizeof text, "%04d-%02d-%02d %02d:%02d:%02d UTC  %s\n%s",
              tm ? tm->tm_year + 1900 : 0, tm ? tm->tm_mon + 1 : 0, tm ? tm->tm_mday : 0,
              tm ? tm->tm_hour : 0, tm ? tm->tm_min : 0, tm ? tm->tm_sec : 0, rc ? "FAILED" : "ok", g_log);
-    write_atomic("data/interbbs-sync.log", text, 0);
+    return write_atomic("data/interbbs-sync.log", text, 0);
 }
 
 /* ------------------------------------------------------------------ */
@@ -93,6 +102,7 @@ int ibbs_json_str(const char *s, const char *key, char *out, size_t cap)
                     case 'n': case 'r': case 't': c = ' '; break;
                     case 'u': {
                         int i; unsigned v = 0;
+                        if(strlen(q)<5) return 0;
                         for (i = 1; i <= 4; i++) { if (!isxdigit((unsigned char)q[i])) return 0; v = v * 16 + (unsigned)(isdigit((unsigned char)q[i]) ? q[i] - '0' : (tolower((unsigned char)q[i]) - 'a' + 10)); }
                         q += 4;
                         c = (v >= 32 && v < 127) ? (char)v : '?';
@@ -126,8 +136,10 @@ int ibbs_json_num(const char *s, const char *key, long long *v)
         q++;
         while (isspace((unsigned char)*q)) q++;
         if (*q == 't') { *v = 1; return !strncmp(q, "true", 4); }
-        *v = strtoll(q, &end, 10);
-        return end != q;
+        errno=0; *v = strtoll(q, &end, 10);
+        if(errno || end==q) return 0;
+        while(isspace((unsigned char)*end)) end++;
+        return *end==',' || *end=='}' || *end==']' || !*end;
     }
     return 0;
 }
@@ -160,37 +172,12 @@ static char *slurp(const char *path, long max)
     s = malloc((size_t)n + 1);
     if (!s || fread(s, 1, (size_t)n, f) != (size_t)n) { free(s); fclose(f); return NULL; }
     s[n] = 0;
-    fclose(f);
+    if(fclose(f) || memchr(s,0,(size_t)n)) {free(s); return NULL;}
     return s;
 }
 
 static int write_atomic(const char *path, const char *text, int private_file)
-{
-    char tmp[300];
-    FILE *f;
-    size_t n = strlen(text);
-    snprintf(tmp, sizeof tmp, "%s.tmp", path);
-#ifndef _WIN32
-    {
-        int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, private_file ? 0600 : 0644);
-        if (fd < 0) return 0;
-        f = fdopen(fd, "wb");
-        if (!f) { close(fd); remove(tmp); return 0; }
-    }
-#else
-    (void)private_file;
-    f = fopen(tmp, "wb");
-    if (!f) return 0;
-#endif
-    if (fwrite(text, 1, n, f) != n || fflush(f)) { fclose(f); remove(tmp); return 0; }
-    if (fclose(f)) { remove(tmp); return 0; }
-#ifdef _WIN32
-    if (!MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { remove(tmp); return 0; }
-#else
-    if (rename(tmp, path)) { remove(tmp); return 0; }
-#endif
-    return 1;
-}
+{ (void)private_file; return apr_atomic(path,text); }
 
 int ibbs_load_cfg(IbbsCfg *c)
 {
@@ -215,7 +202,7 @@ static int save_cfg(const IbbsCfg *c)
     if (!ibbs_json_escape(c->bbs, b, sizeof b) || !ibbs_json_escape(c->url, u, sizeof u) ||
         !ibbs_json_escape(c->game, g, sizeof g) || !ibbs_json_escape(c->secret, s, sizeof s)) return 0;
     snprintf(text, sizeof text, "{\n  \"url\": \"%s\",\n  \"game\": \"%s\",\n  \"bbs\": \"%s\",\n  \"secret\": \"%s\"\n}\n", u, g, b, s);
-    MKDIR("hub");
+    if(!apr_directory("hub")) return 0;
     return write_atomic(IBBS_CONFIG, text, 1);
 }
 
@@ -293,7 +280,8 @@ char *ibbs_http(const char *url, const char *body, const char *sig, long *status
 {
     char in[] = "/tmp/anetprism-body-XXXXXX", out[] = "/tmp/anetprism-reply-XXXXXX", code[] = "/tmp/anetprism-code-XXXXXX";
     char data[64], hdr[128];
-    int fd, st;
+    int fd, st=0;
+    pid_t waited;
     pid_t pid;
     char *reply = NULL, *c;
     *status = 0;
@@ -304,8 +292,10 @@ char *ibbs_http(const char *url, const char *body, const char *sig, long *status
     if (body) {
         FILE *f;
         if ((fd = mkstemp(in)) < 0) { unlink(out); unlink(code); return NULL; }
-        f = fdopen(fd, "wb");
-        if (!f || fwrite(body, 1, strlen(body), f) != strlen(body) || fclose(f)) { unlink(in); unlink(out); unlink(code); return NULL; }
+        f = apr_fault("http_fdopen") ? NULL : fdopen(fd, "wb");
+        if (!f) {close(fd); unlink(in); unlink(out); unlink(code); return NULL;}
+        { int ok=!apr_fault("http_write") && fwrite(body,1,strlen(body),f)==strlen(body); if(fclose(f)) ok=0;
+          if(!ok) {unlink(in); unlink(out); unlink(code); return NULL;} }
         snprintf(data, sizeof data, "@%s", in);
     }
     snprintf(hdr, sizeof hdr, "X-A-Net-Signature: %s", sig ? sig : "");
@@ -325,13 +315,14 @@ char *ibbs_http(const char *url, const char *body, const char *sig, long *status
                    "--output", out, "--write-out", "%{http_code}", url, (char *)NULL);
         _exit(127);
     }
-    while (waitpid(pid, &st, 0) < 0 && errno == EINTR) ;
+    do { waited=waitpid(pid,&st,0); } while(waited<0 && errno==EINTR);
+    if(apr_fault("http_wait")) waited=-1; /* child already reaped; exercise error result */
     if (body) unlink(in);
     c = slurp(code, 64);
     unlink(code);
     if (c) { *status = atol(c); free(c); }
-    if (WIFEXITED(st) && WEXITSTATUS(st) == 0 && *status > 0) reply = slurp(out, 1 << 20);
-    else if (WIFEXITED(st) && WEXITSTATUS(st) == 127) say("curl is not installed%s\n", "");
+    if (waited==pid && WIFEXITED(st) && WEXITSTATUS(st) == 0 && *status > 0) reply = slurp(out, 1 << 20);
+    else if (waited==pid && WIFEXITED(st) && WEXITSTATUS(st) == 127) say("curl is not installed%s\n", "");
     unlink(out);
     return reply;
 }
@@ -346,15 +337,17 @@ int ibbs_enabled(void)
     return stat(IBBS_CONFIG, &st) == 0;
 }
 
-void ibbs_queue(const char *player, long score, const char *board)
+int ibbs_queue(const char *player,long score,const char *board) { return ibbs_queue_date(player,score,board,0); }
+int ibbs_queue_date(const char *player, long score, const char *board,long date)
 {
     char name[33], line[200];
     size_t i, n = 0;
     time_t t = time(NULL);
     struct tm *tm = gmtime(&t);
     static unsigned long seq = 0;
-    FILE *f;
-    if (!ibbs_enabled() || score <= 0) return;
+    FILE *f; AprLock queue_lock=APR_LOCK_INIT; int ok;
+    if (!ibbs_enabled() || score <= 0) return 0;
+    if(strcmp(board,"story") && strcmp(board,"daily") && strcmp(board,"gauntlet")) return 0;
     if (score > 100000000L) score = 100000000L;
     /* the hub wants 1-32 printable characters; like PUMPKO, anything else
      * (tabs, CP437 high bytes) becomes '_' so it can't wedge the queue */
@@ -364,15 +357,45 @@ void ibbs_queue(const char *player, long score, const char *board)
     }
     while (n && name[n - 1] == ' ') n--;
     name[n] = 0;
-    if (!n) return;
+    if (!n) return 0;
     /* PUMPKO's outbox shape: game, UTC yyyymmdd, player, score, board, unique tag */
     snprintf(line, sizeof line, "%s\t%04d%02d%02d\t%s\t%ld\t%s\t%ld-%lu-anetprism\n", IBBS_GAME,
              tm ? tm->tm_year + 1900 : 2026, tm ? tm->tm_mon + 1 : 1, tm ? tm->tm_mday : 1, name, score, board,
              (long)t, ++seq);
-    f = fopen(IBBS_OUTBOX, "ab");                 /* one short write: appends from several nodes don't interleave */
-    if (!f) return;
-    fwrite(line, 1, strlen(line), f);
-    fclose(f);
+    if(!apr_lock(&queue_lock,IBBS_OUTBOX ".guard",3000)) {say("Could not lock %s\n",IBBS_OUTBOX); return 0;}
+    f = fopen(IBBS_OUTBOX, "a+b");                 /* one short write: appends from several nodes don't interleave */
+    if (!f) {apr_unlock(&queue_lock); say("Could not open %s\n",IBBS_OUTBOX); return 0;}
+    {
+        long long start;
+        if(seek64(f,0,SEEK_END) || (start=tell64(f))<0) {fclose(f); apr_unlock(&queue_lock); return 0;}
+        if(start && (seek64(f,start-1,SEEK_SET) || fgetc(f)!='\n')) {fclose(f); apr_unlock(&queue_lock); return 0;}
+        if(seek64(f,0,SEEK_END)) {fclose(f); apr_unlock(&queue_lock); return 0;}
+        if(date) { /* local puzzle date only; the hub wire format is unchanged */
+            char dt[9]; snprintf(dt,sizeof dt,"%08ld",date); memcpy(line+strlen(IBBS_GAME)+1,dt,8);
+        }
+        ok=fwrite(line,1,(apr_fault("append") || apr_fault("append_rollback")) ? 3 : strlen(line),f)==strlen(line);
+        if(fflush(f)) ok=0;
+#ifdef _WIN32
+        if(_commit(_fileno(f))) ok=0;
+#else
+        if(fsync(fileno(f))) ok=0;
+#endif
+        if(!ok) {
+            int rollback;
+            clearerr(f);
+#ifdef _WIN32
+            rollback=!apr_fault("append_rollback") && _chsize_s(_fileno(f),start)==0 && _commit(_fileno(f))==0;
+#else
+            rollback=!apr_fault("append_rollback") && ftruncate(fileno(f),(off_t)start)==0 && fsync(fileno(f))==0;
+#endif
+            if(!rollback) say("Outbox rollback failed; inspect %s before retrying.\n",IBBS_OUTBOX);
+        }
+    }
+    if(fclose(f)) ok=0;
+    if(ok) ok=apr_sync_dir(IBBS_OUTBOX);
+    apr_unlock(&queue_lock);
+    if(!ok) say("Could not persist %s\n",IBBS_OUTBOX);
+    return ok;
 }
 
 int ibbs_board(const char *board, IbbsRow *rows, int max, long *age_s)
@@ -473,129 +496,174 @@ static int fetch_board(const IbbsCfg *c, const char *mode)
     text[0] = 0;
     /* walk the array object by object, honoring strings */
     p = strchr(p, '[');
-    while (p && *p && *p != ']') {
+    if(!p) {free(reply); return 0;}
+    p++;
+    while (*p) {
         char *o = strchr(p, '{'), *e, obj[600];
         int depth = 0, instr = 0;
         IbbsRow r;
         long long sc;
         int n;
-        if (!o) break;
+        while(isspace((unsigned char)*p) || *p==',') p++;
+        if(*p==']') break;
+        o=p;
+        if(*o!='{') {free(reply); return 0;}
         for (e = o; *e; e++) {
             if (instr) { if (*e == '\\' && e[1]) e++; else if (*e == '"') instr = 0; }
             else if (*e == '"') instr = 1;
             else if (*e == '{') depth++;
             else if (*e == '}' && --depth == 0) break;
         }
-        if (!*e || (size_t)(e - o) >= sizeof obj) break;
+        if (!*e || (size_t)(e - o)+1 >= sizeof obj) {free(reply); return 0;}
         memcpy(obj, o, (size_t)(e - o + 1));
         obj[e - o + 1] = 0;
         p = e + 1;
-        if (!ibbs_json_str(obj, "bbs", r.bbs, sizeof r.bbs) || !ibbs_json_str(obj, "player", r.player, sizeof r.player) || !ibbs_json_num(obj, "score", &sc)) continue;
+        if (!ibbs_json_str(obj, "bbs", r.bbs, sizeof r.bbs) || !ibbs_json_str(obj, "player", r.player, sizeof r.player) || !ibbs_json_num(obj, "score", &sc) || sc<0) {free(reply); return 0;}
         { char *q; for (q = r.bbs; *q; q++) if (*q == '\t') *q = ' '; for (q = r.player; *q; q++) if (*q == '\t') *q = ' '; }
         n = snprintf(text + used, sizeof text - used, "%s\t%s\t%lld\n", r.bbs, r.player, sc);
-        if (n < 0 || (size_t)n >= sizeof text - used) break;
+        if (n < 0 || (size_t)n >= sizeof text - used) {free(reply); return 0;}
         used += (size_t)n;
     }
+    if(*p!=']') {free(reply); return 0;}
     ok = write_atomic(path, text, 0);
     free(reply);
     return ok;
 }
 
+static AprLock sync_lock=APR_LOCK_INIT;
 static int take_lock(void)
 {
     struct stat st;
-    if (MKDIR(LOCK_DIR) == 0) return 1;
-    /* a worker that died hard leaves its lock behind: give up on it after 15 minutes */
-    if (stat(LOCK_DIR, &st) == 0 && time(NULL) - st.st_mtime > 15 * 60) {
-        RMDIR(LOCK_DIR);
-        return MKDIR(LOCK_DIR) == 0;
-    }
-    return 0;
+    if(!apr_lock(&sync_lock,LOCK_DIR ".guard",0)) return 0;
+    /* Old workers have no verifiable PID. Do not reclaim an unknown owner. */
+    if(stat(LOCK_DIR,&st)==0 || errno!=ENOENT) {apr_unlock(&sync_lock); return 0;}
+    return 1;
 }
-
+static void event_id(const IbbsCfg *c, long long offset, const void *raw,size_t len,char eid[65])
+{
+    SHA h; unsigned char d[32]; char num[32];
+    sha_init(&h); sha_add(&h,c->bbs,strlen(c->bbs)+1);
+    snprintf(num,sizeof num,"%lld",offset); sha_add(&h,num,strlen(num)+1);
+    sha_add(&h,raw,len); sha_end(&h,d); hex_digest(d,eid);
+}
+static int record_body(const IbbsCfg *c,const char *raw,size_t len,const char *eid,long long timestamp,char body[600])
+{
+    char copy[512],*f[6],*p,pe[80],eb[140]; int nf=1,n; long score,date;
+    if(!len || len>=sizeof copy || raw[len-1]!='\n' || memchr(raw,0,len)) return 0;
+    memcpy(copy,raw,len); copy[len]=0; copy[strcspn(copy,"\r\n")]=0; f[0]=copy;
+    for(p=copy;*p;p++) if(*p=='\t') {if(nf==6) return 0; *p=0; f[nf++]=p+1;}
+    if(nf!=6 || strcmp(f[0],c->game) || strlen(f[1])!=8 || strspn(f[1],"0123456789")!=8 ||
+       !apr_number(f[1],&date) || date<19700101 || date>99991231 ||
+       date%100<1 || date%100>31 || date/100%100<1 || date/100%100>12 ||
+       !*f[2] || strlen(f[2])>32 || !*f[5] ||
+       !apr_number(f[3],&score) || score<=0 || score>100000000L || strspn(f[3],"0123456789")!=strlen(f[3]) ||
+       (strcmp(f[4],"story") && strcmp(f[4],"daily") && strcmp(f[4],"gauntlet"))) return 0;
+    for(p=f[2];*p;p++) if((unsigned char)*p<32 || (unsigned char)*p>=127) return 0;
+    if(!ibbs_json_escape(f[2],pe,sizeof pe) || !ibbs_json_escape(c->bbs,eb,sizeof eb)) return 0;
+    n=snprintf(body,600,"{\"game\":\"%s\",\"bbs\":\"%s\",\"player\":\"%s\",\"mode\":\"%s\",\"score\":%ld,\"timestamp\":%lld,\"event_id\":\"%s\"}",c->game,eb,pe,f[4],score,timestamp,eid);
+    return n>0 && n<600;
+}
+/* One sealed diagnostic manifest is the commit record. Raw bytes and requests
+ * are never changed or removed by sync/replay. A crash before .meta is safe to
+ * retry; a crash after it but before the cursor reuses the sealed rejection. */
+static int quarantine(const IbbsCfg *c,const char *eid,long long offset,const char *raw,size_t len,
+                      const char *body,long status,const char *reason,long long timestamp)
+{
+    char path[240],meta[512],digest[65],seal[65]; SHA h; unsigned char d[32]; int n;
+    if(!apr_directory("data/interbbs-rejected")) return 0;
+    n=snprintf(meta,sizeof meta,"offset=%lld\ntimestamp=%lld\nstatus=%ld\nreason=%s\n",offset,timestamp,status,reason);
+    if(n<0 || n>=(int)sizeof meta) return 0;
+    sha_init(&h); sha_add(&h,raw,len); sha_add(&h,body,strlen(body)); sha_add(&h,meta,(size_t)n); sha_end(&h,d); hex_digest(d,digest);
+    hmac_hex(c->secret,digest,64,seal);
+    snprintf(path,sizeof path,"data/interbbs-rejected/%s.raw",eid);
+    if(apr_fault("quarantine") || !apr_atomic_bytes(path,raw,len)) return 0;
+    snprintf(path,sizeof path,"data/interbbs-rejected/%s.json",eid);
+    if(!apr_atomic(path,body)) return 0;
+    snprintf(meta+n,sizeof meta-(size_t)n,"seal=%s\n",seal);
+    snprintf(path,sizeof path,"data/interbbs-rejected/%s.meta",eid);
+    if(!apr_atomic(path,meta)) return 0;
+    if(apr_fault("after_quarantine")) exit(91);
+    return 1;
+}
+static int sealed_rejection(const IbbsCfg *c,const char *eid,const char *raw,size_t len)
+{
+    char path[240],*body=NULL,*meta=NULL,*tail,digest[65],sig[65]; SHA h; unsigned char d[32]; int ok=0;
+    snprintf(path,sizeof path,"data/interbbs-rejected/%s.json",eid); body=slurp(path,600);
+    snprintf(path,sizeof path,"data/interbbs-rejected/%s.meta",eid); meta=slurp(path,512);
+    if(!body || !meta || !(tail=strstr(meta,"seal=")) || strlen(tail)!=70 || tail[69]!='\n') goto done;
+    sha_init(&h); sha_add(&h,raw,len); sha_add(&h,body,strlen(body)); sha_add(&h,meta,(size_t)(tail-meta)); sha_end(&h,d); hex_digest(d,digest);
+    hmac_hex(c->secret,digest,64,sig); ok=!strncmp(sig,tail+5,64);
+done: free(body); free(meta); return ok;
+}
+static int known_rejection(long st,const char *why)
+{
+    return (st==400 || st==422) && (!strcmp(why,"invalid_score") || !strcmp(why,"invalid_player") || !strcmp(why,"invalid_mode"));
+}
 static int do_sync(int upload)
 {
-    IbbsCfg c;
-    FILE *f;
-    long long offset = 0;
-    char *cur, line[512];
-    int sent = 0, failed = 0;
-    if (!ibbs_load_cfg(&c)) { say("No usable %s - run: anetprism --enroll \"Your BBS Name\"\n", IBBS_CONFIG); return 1; }
-    if (strlen(c.secret) < 32 || !url_ok(c.url)) { say("%s: the hub url must be https and the secret at least 32 characters\n", IBBS_CONFIG); return 1; }
-    MKDIR("data");
-    if (upload) {
-        if (!take_lock()) { say("Another sync is running; skipped.%s\n", ""); return 0; }
-        if ((cur = slurp(CURSOR_FILE, 64)) != NULL) { offset = atoll(cur); free(cur); }
-        f = fopen(IBBS_OUTBOX, "rb");
-        if (f) {
-            fseek(f, 0, SEEK_END);
-            if (ftell(f) < offset) { say("The outbox is shorter than the checkpoint; refusing to skip scores.%s\n", ""); fclose(f); RMDIR(LOCK_DIR); return 1; }
-            fseek(f, (long)offset, SEEK_SET);
-            while (fgets(line, sizeof line, f)) {
-                size_t len = strlen(line);
-                char copy[512], *field[6], *p, num[32], eid[65], sig[65], pe[80], body[600], url[300], *reply, cs[24];
-                int nf = 1;
-                long st;
-                long long ack = 0;
-                SHA h;
-                unsigned char d[32];
-                if (!len || line[len - 1] != '\n') break;            /* half-written: next time */
-                memcpy(copy, line, len + 1);
-                copy[strcspn(copy, "\r\n")] = 0;
-                field[0] = copy;
-                for (p = copy; *p && nf < 6; p++) if (*p == '\t') { *p = 0; field[nf++] = p + 1; }
-                if (nf < 5 || strcmp(field[0], c.game) || (strcmp(field[4], "story") && strcmp(field[4], "daily") && strcmp(field[4], "gauntlet")) ||
-                    !*field[2] || strlen(field[2]) > 32 || !*field[3] || strspn(field[3], "0123456789") != strlen(field[3]) || strlen(field[3]) > 9 ||
-                    !ibbs_json_escape(field[2], pe, sizeof pe)) {
-                    say("Skipping a malformed outbox line.%s\n", "");   /* only this door writes it; never wedge the queue */
-                    offset += (long long)len;
-                    goto advance;
-                }
-                sha_init(&h);
-                sha_add(&h, c.bbs, strlen(c.bbs) + 1);
-                snprintf(num, sizeof num, "%lld", offset);
-                sha_add(&h, num, strlen(num) + 1);
-                sha_add(&h, line, len);
-                sha_end(&h, d);
-                hex_digest(d, eid);
-                {
-                    char eb[140];
-                    if (!ibbs_json_escape(c.bbs, eb, sizeof eb)) { failed = 1; break; }
-                    snprintf(body, sizeof body, "{\"game\":\"%s\",\"bbs\":\"%s\",\"player\":\"%s\",\"mode\":\"%s\",\"score\":%lld,\"timestamp\":%lld,\"event_id\":\"%s\"}",
-                             c.game, eb, pe, field[4], atoll(field[3]), (long long)time(NULL), eid);
-                }
-                hmac_hex(c.secret, body, strlen(body), sig);
-                snprintf(url, sizeof url, "%s/v1/score", c.url);
-                reply = ibbs_http(url, body, sig, &st);
-                if (!reply || st != 200 || !ibbs_json_num(reply, "ok", &ack) || !ack) {
-                    char why[80] = "";
-                    if (reply) ibbs_json_str(reply, "error", why, sizeof why);
-                    snprintf(cs, sizeof cs, "%ld", st);
-                    say("The hub did not accept a score (HTTP %s", cs);
-                    say(") %s - kept for the next try.\n", why);
-                    free(reply);
-                    failed = 1;
-                    break;
-                }
-                free(reply);
-                offset += (long long)len;
-                sent++;
-            advance:
-                snprintf(num, sizeof num, "%lld\n", offset);
-                if (!write_atomic(CURSOR_FILE, num, 0)) { failed = 1; break; }
-            }
-            fclose(f);
+    IbbsCfg c; FILE *f=NULL; long long offset=0,end=0; int failed=0,sent=0;
+    char *cur; AprLock q=APR_LOCK_INIT;
+    if(!ibbs_load_cfg(&c) || strlen(c.secret)<32 || !url_ok(c.url)) {say("Configuration failure: unusable %s\n",IBBS_CONFIG); return 1;}
+    if(!apr_directory("data")) return 1;
+    if(!take_lock()) {say("Another or legacy sync owns the lock.%s\n",""); return 1;}
+    if(upload) {
+        struct stat st;
+        cur=slurp(CURSOR_FILE,64);
+        if(cur) {
+            char *e; int digits; errno=0; offset=strtoll(cur,&e,10); digits=e!=cur;
+            while(isspace((unsigned char)*e)) e++;
+            if(errno || !digits || *e || offset<0) failed=1;
+            free(cur);
+        } else if(stat(CURSOR_FILE,&st)==0 || errno!=ENOENT) failed=1;
+        if(!failed && !apr_lock(&q,IBBS_OUTBOX ".guard",3000)) failed=1;
+        if(!failed) {
+            f=fopen(IBBS_OUTBOX,"rb");
+            if(f) {if(seek64(f,0,SEEK_END) || (end=tell64(f))<offset || seek64(f,offset,SEEK_SET)) failed=1;
+                if(!failed && offset && (seek64(f,offset-1,SEEK_SET) || fgetc(f)!='\n')) failed=1;
+            } else if(errno!=ENOENT || offset) failed=1;
         }
-        RMDIR(LOCK_DIR);
+        apr_unlock(&q);
+        while(f && !failed && offset<end) {
+            char *raw=NULL,body[600]="",eid[65],sig[65],url[300],*reply=NULL,num[40],why[80]="malformed_record";
+            size_t len=0,cap=512; int ch,complete=0; long status=0; long long ack=0,timestamp=(long long)time(NULL);
+            raw=malloc(cap); if(!raw) {failed=1; break;}
+            while(offset+(long long)len<end && (ch=fgetc(f))!=EOF) {
+                if(len+1>=cap) {char *b; if(cap>SIZE_MAX/2) {failed=1; break;} cap*=2; b=realloc(raw,cap); if(!b) {failed=1; break;} raw=b;}
+                raw[len++]=(char)ch; if(ch=='\n') {complete=1; break;}
+            }
+            if(ferror(f)) failed=1;
+            if(failed || !complete) {free(raw); break;} /* leave incomplete tail untouched */
+            raw[len]=0; event_id(&c,offset,raw,len,eid);
+            {char manifest[240]; struct stat st;
+             snprintf(manifest,sizeof manifest,"data/interbbs-rejected/%s.meta",eid);
+             if(stat(manifest,&st)==0) {
+                if(!sealed_rejection(&c,eid,raw,len)) failed=1;
+                goto processed;
+             } else if(errno!=ENOENT) {failed=1; goto processed;}
+            }
+            if(record_body(&c,raw,len,eid,timestamp,body)) {
+                hmac_hex(c.secret,body,strlen(body),sig); snprintf(url,sizeof url,"%s/v1/score",c.url);
+                reply=ibbs_http(url,body,sig,&status);
+                if(reply && status==200 && ibbs_json_num(reply,"ok",&ack) && ack==1) sent++;
+                else {
+                    if(reply) ibbs_json_str(reply,"error",why,sizeof why);
+                    if(!reply || !known_rejection(status,why)) {
+                        say("%s failure; cursor retained.\n",status==401 || status==403 ? "Authentication" : status==404 || status==405 ? "Configuration" : !reply || status==408 || status==429 || status>=500 ? "Transient" : "Unknown rejection");
+                        failed=1;
+                    } else if(!quarantine(&c,eid,offset,raw,len,body,status,why,timestamp)) failed=1;
+                }
+            } else if(!quarantine(&c,eid,offset,raw,len,"",0,why,timestamp)) failed=1;
+processed:
+            free(reply); free(raw); if(failed) break;
+            offset+=(long long)len; snprintf(num,sizeof num,"%lld\n",offset);
+            if(apr_fault("checkpoint") || !apr_atomic(CURSOR_FILE,num)) failed=1;
+            if(apr_fault("after_checkpoint")) exit(92);
+        }
+        if(f) {if(ferror(f)) failed=1; if(fclose(f)) failed=1;}
     }
-    {
-        char n[16];
-        int b1 = fetch_board(&c, "story"), b2 = fetch_board(&c, "daily"), b3 = fetch_board(&c, "gauntlet");
-        snprintf(n, sizeof n, "%d", sent);
-        if (upload) say("Uploaded %s score(s). ", n);
-        say("%s\n", b1 && b2 && b3 ? "Leaderboards refreshed." : "Could not refresh the leaderboards.");
-        return failed || !b1 || !b2 || !b3;
-    }
+    {int a=fetch_board(&c,"story"),b=fetch_board(&c,"daily"),d=fetch_board(&c,"gauntlet"); char n[24];
+     snprintf(n,sizeof n,"%d",sent); say("Uploaded %s score(s).\n",n); if(!a || !b || !d) failed=1;}
+    apr_unlock(&sync_lock); return failed;
 }
 
 static int do_enroll(const char *bbs, const char *url)
@@ -634,11 +702,37 @@ static int do_enroll(const char *bbs, const char *url)
     return do_sync(0);
 }
 
+/* Replay an immutable rejected request with its original event ID. Originals
+ * remain for audit; retries are idempotent at the hub. */
+static int replay(const char *eid)
+{
+    IbbsCfg c; char path[240],url[300],sig[65],check[65],expected[600],digest[65],seal[65];
+    char *body=NULL,*raw=NULL,*meta=NULL,*tail; long status; long long ack=0,offset,timestamp; int ok=0; SHA h; unsigned char d[32];
+    if(strlen(eid)!=64 || strspn(eid,"0123456789abcdef")!=64) return 2;
+    if(!ibbs_load_cfg(&c) || !url_ok(c.url) || strlen(c.secret)<32 || !take_lock()) return 1;
+    snprintf(path,sizeof path,"data/interbbs-rejected/%s.json",eid); body=slurp(path,600);
+    snprintf(path,sizeof path,"data/interbbs-rejected/%s.raw",eid); raw=slurp(path,512);
+    snprintf(path,sizeof path,"data/interbbs-rejected/%s.meta",eid); meta=slurp(path,512);
+    if(!body || !raw || !meta || sscanf(meta,"offset=%lld\ntimestamp=%lld\n",&offset,&timestamp)!=2 || offset<0 || timestamp<=0) goto done;
+    tail=strstr(meta,"seal="); if(!tail || strlen(tail)!=70 || tail[69]!='\n') goto done;
+    memcpy(seal,tail+5,64); seal[64]=0;
+    sha_init(&h); sha_add(&h,raw,strlen(raw)); sha_add(&h,body,strlen(body)); sha_add(&h,meta,(size_t)(tail-meta)); sha_end(&h,d); hex_digest(d,digest);
+    hmac_hex(c.secret,digest,64,sig); if(strcmp(sig,seal)) goto done;
+    event_id(&c,offset,raw,strlen(raw),check);
+    if(strcmp(check,eid) || !record_body(&c,raw,strlen(raw),eid,timestamp,expected) || strcmp(body,expected)) goto done;
+    hmac_hex(c.secret,body,strlen(body),sig); snprintf(url,sizeof url,"%s/v1/score",c.url);
+    { char *reply=ibbs_http(url,body,sig,&status);
+      ok=reply && status==200 && ibbs_json_num(reply,"ok",&ack) && ack==1; free(reply); }
+done:
+    free(body); free(raw); free(meta); apr_unlock(&sync_lock); return !ok;
+}
+
 int ibbs_cli(int argc, char *argv[])
 {
     int i;
+    if(argc==3 && !strcmp(argv[1],"--replay-rejected")) return replay(argv[2]);
     for (i = 1; i < argc; i++) if (!strcmp(argv[i], "--quiet")) g_quiet = 1;
-    if (argc >= 2 && !strcmp(argv[1], "--sync")) { int rc = do_sync(1); if (ibbs_enabled()) write_log(rc); return rc; }
+    if (argc >= 2 && !strcmp(argv[1], "--sync")) { int rc = do_sync(1); if (ibbs_enabled() && !write_log(rc)) rc=1; return rc; }
     if (argc >= 2 && !strcmp(argv[1], "--interbbs-test")) return do_sync(0);
     if (argc >= 3 && !strcmp(argv[1], "--enroll")) return do_enroll(argv[2], argc >= 4 && strcmp(argv[3], "--quiet") ? argv[3] : NULL);
     if (argc >= 2 && !strcmp(argv[1], "--enroll")) { say("Usage: anetprism --enroll \"Your BBS Name\"%s\n", ""); return 2; }

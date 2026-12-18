@@ -1,0 +1,336 @@
+/* ANetPRISM -- the title screen and the menus around the game. */
+#include "title.h"
+#include "modes.h"
+#include "player.h"
+#include "term.h"
+#include "gfx.h"
+#include "fx.h"
+#include "ui.h"
+#include "chat.h"
+#include "lobby.h"
+#include "ibbs.h"
+#include "portraits.h"
+#include <stdio.h>
+#include <string.h>
+
+static const uint8_t RB[6] = { LRED, YELLOW, LGREEN, LCYAN, LBLUE, LMAGENTA };
+
+/* the logo: the word PRISM, each letter one of the gem colors, lit from
+ * above with a glint that sweeps across; under it a white beam enters a
+ * glass prism and fans out into six colors */
+static void draw_logo(unsigned t)
+{
+    static const uint8_t HI[5] = { LRED, YELLOW, LGREEN, LCYAN, LMAGENTA };
+    static const uint8_t LO[5] = { RED, BROWN, GREEN, CYAN, MAGENTA };
+    int k, i, r;
+    gfx_clear(BLACK);
+    for (i = 0; i < 30; i++) {                                   /* stars */
+        int x = (i * 53 + 7) % 80, y = 4 + (i * 29 + 3) % 28;
+        if ((i + (int)t / 5) % 11) gfx_plot(x, y, i % 4 ? DGRAY : (i % 3 ? BLUE : GRAY));
+    }
+    /* the beam */
+    for (i = 0; i <= 31; i++) gfx_plot(i, 26 - i / 8, ((unsigned)i + t) % 8 == 0 ? YELLOW : WHITE);
+    /* the prism */
+    gfx_tri(31, 30, 37, 17, 43, 30, CYAN);
+    gfx_tri(33, 29, 37, 20, 41, 29, BLUE);
+    gfx_line(31, 30, 37, 17, LCYAN);
+    gfx_line(37, 17, 43, 30, WHITE);
+    gfx_hline(30, 31, 43, LCYAN);
+    gfx_plot(36, 21, WHITE);
+    /* the fan of colors, wobbling */
+    for (k = 0; k < 6; k++) {
+        int wob = (int)((t / 3 + (unsigned)k) % 6) / 3;
+        gfx_line(41, 22 + k / 2, 79, 18 + k * 2 + wob, RB[k]);
+    }
+    /* the word, letter by letter */
+    for (k = 0; k < 5; k++) {
+        uint8_t grad[14];
+        int glint = (int)(t % 40) - k * 3;               /* a bright row passing down each letter in turn */
+        for (r = 0; r < 14; r++) grad[r] = r < 2 ? WHITE : r < 9 ? HI[k] : LO[k];
+        if (glint >= 0 && glint < 14) grad[glint] = WHITE;
+        gfx_text_grad(11 + k * 12, 2, (const char[]){ "PRISM"[k], 0 }, 2, 2, grad, DGRAY);
+    }
+    gfx_resolve_all();
+}
+
+typedef struct { int key; const char *label, *hint; } Item;
+static const Item MENU[] = {
+    { 'S', "Story",       "Win back the world's color" },
+    { 'D', "Daily Prism", "Today's puzzle, the same for everyone" },
+    { 'G', "Gauntlet",    "Endless waves; how far can you go?" },
+    { 'L', "Lobby",       "Chat with players on every A-Net board" },
+    { 'H', "Hall of Fame","Scores here and across the network" },
+    { 'I', "How to play", "Gems, specials, spells" },
+    { 'O', "Options",     "Mouse, sound, music" },
+    { 'Q', "Quit",        "Back to the BBS" },
+};
+#define NMENU ((int)(sizeof MENU / sizeof MENU[0]))
+
+static void draw_title(const Player *p, int sel, unsigned t)
+{
+    char s[100], d[40];
+    int i;
+    scr_clear(ATTR(GRAY, BLACK));
+    ui_buttons_reset();
+    draw_logo(t);
+    for (i = 0; i < NMENU; i++) {
+        int x = i < 4 ? 6 : 44, y = 16 + (i % 4) + (i % 4 > 0 ? 0 : 0);
+        uint8_t bg = i == sel ? BLUE : BLACK;
+        snprintf(s, sizeof s, " %c  %-13s", MENU[i].key, MENU[i].label);
+        scr_put(x, y, s, ATTR(WHITE, bg));
+        scr_putc(x + 1, y, (unsigned char)MENU[i].key, ATTR(YELLOW, bg));
+        ui_button(x, y, (int)strlen(s), MENU[i].key);
+    }
+    scr_center(21, MENU[sel].hint, ATTR(LCYAN, BLACK));
+    /* the status line: who, story progress, today's daily */
+    today_text(d, sizeof d);
+    if (p->tier) snprintf(s, sizeof s, "%s \xFA Prism+%d \xFA battle %d/%d", p->name, p->tier, p->stage + 1, NSTAGES);
+    else if (p->stage >= NSTAGES) snprintf(s, sizeof s, "%s \xFA the world is restored", p->name);
+    else snprintf(s, sizeof s, "%s \xFA %s \xFA battle %d/%d", p->name, REGIONS[ENEMIES[p->stage].region].name, p->stage + 1, NSTAGES);
+    scr_put(2, 1, s, ATTR(GRAY, BLACK));
+    scr_put(72, 9, "A-NET", ATTR(DGRAY, BLACK));
+    snprintf(s, sizeof s, "Daily: %s%s", DAILY_RULES[daily_rule_today()].name,
+             p->daily_date == today_utc() && p->daily_done ? " (played)" : " (new!)");
+    scr_put(79 - (int)strlen(s), 1, s, p->daily_date == today_utc() && p->daily_done ? ATTR(DGRAY, BLACK) : ATTR(YELLOW, BLACK));
+    if (chat_on()) {
+        int a, b, c;
+        chat_counts(&a, &b, &c);
+        if (a) { snprintf(s, sizeof s, "%d playing A-Net doors on %d board%s \xFA %d in the lobby", a, b, b == 1 ? "" : "s", c); scr_center(22, s, ATTR(MAGENTA, BLACK)); }
+    }
+    ui_ticker(23);
+    snprintf(s, sizeof s, "ANetPRISM v%s \xFA by StingRay \xFA A-Net Online", APR_VERSION);
+    scr_put(2, 24, s, ATTR(DGRAY, BLACK));
+    scr_put(79 - 22, 24, "Arrows/mouse + Enter", ATTR(DGRAY, BLACK));
+    scr_flush();
+}
+
+/* ------------------------------------------------------------------ */
+static void hall_of_fame(void)
+{
+    static const char *TITLE[3] = { "Career", "Today's Daily Prism", "Gauntlet" };
+    static const char *BOARD[3] = { IBBS_STORY, IBBS_DAILY, IBBS_GAUNTLET };
+    int which = 0, inter = 0;
+    for (;;) {
+        char t[100], sc[32];
+        int i, n, k;
+        scr_clear(ATTR(GRAY, BLACK));
+        ui_buttons_reset();
+        snprintf(t, sizeof t, "Hall of Fame \xFA %s", inter ? "InterBBS" : "this BBS");
+        ui_header(t, NULL, YELLOW);
+        for (i = 0; i < 3; i++) {
+            int x = 4 + i * 26;
+            snprintf(t, sizeof t, " %s ", TITLE[i]);
+            scr_put(x, 3, t, i == which ? ATTR(BLACK, YELLOW) : ATTR(GRAY, BLUE));
+            ui_button(x, 3, (int)strlen(t), 100 + i);
+        }
+        if (inter) {
+            IbbsRow rows[15];
+            long age;
+            n = ibbs_board(BOARD[which], rows, 15, &age);
+            scr_put(4, 5, "  #  Player                          BBS                         Score", ATTR(DGRAY, BLACK));
+            for (i = 0; i < n; i++) {
+                ui_comma(rows[i].score, sc, sizeof sc);
+                snprintf(t, sizeof t, "%3d  %-30.30s  %-24.24s %10s", i + 1, rows[i].player, rows[i].bbs, sc);
+                scr_put(4, 6 + i, t, i == 0 ? ATTR(YELLOW, BLACK) : i < 3 ? ATTR(WHITE, BLACK) : ATTR(GRAY, BLACK));
+            }
+            if (!n) scr_center(10, age < 0 ? "No InterBBS scores fetched yet." : "No scores on this board yet.", ATTR(DGRAY, BLACK));
+            if (age >= 0) { snprintf(t, sizeof t, "Updated %ld min ago", age / 60); scr_put(4, 22, t, ATTR(DGRAY, BLACK)); }
+        } else {
+            static ScoreRow rows[15];
+            n = scores_load(rows, 15, which);
+            scr_put(4, 5, "  #  Player                                   Progress           Score", ATTR(DGRAY, BLACK));
+            for (i = 0; i < n; i++) {
+                long v = which == 0 ? rows[i].career : which == 1 ? rows[i].daily : rows[i].gauntlet;
+                char prog[32];
+                ui_comma(v, sc, sizeof sc);
+                if (rows[i].tier) snprintf(prog, sizeof prog, "Prism+%d", rows[i].tier);
+                else if (rows[i].stage >= NSTAGES) snprintf(prog, sizeof prog, "World restored");
+                else snprintf(prog, sizeof prog, "%s", REGIONS[ENEMIES[rows[i].stage].region].name);
+                snprintf(t, sizeof t, "%3d  %-38.38s  %-15.15s %10s", i + 1, rows[i].name, prog, sc);
+                scr_put(4, 6 + i, t, i == 0 ? ATTR(YELLOW, BLACK) : i < 3 ? ATTR(WHITE, BLACK) : ATTR(GRAY, BLACK));
+            }
+            if (!n) scr_center(10, "Nobody yet - be the first!", ATTR(DGRAY, BLACK));
+        }
+        ui_footer(ibbs_enabled() ? "~Left/~Right board   ~I this BBS / InterBBS   ~Q back" : "~Left/~Right board   ~Q back");
+        scr_flush();
+        k = ui_wait(-1);
+        if (k == KEY_MOUSE) { int id = ui_button_at(g_mouse.x, g_mouse.y); if (id >= 100) which = id - 100; continue; }
+        if (k == KEY_HANGUP || k == KEY_ESC || k == 'q' || k == 'Q') return;
+        if (k == KEY_LEFT) which = (which + 2) % 3;
+        else if (k == KEY_RIGHT || k == KEY_TAB) which = (which + 1) % 3;
+        else if ((k == 'i' || k == 'I') && ibbs_enabled()) inter = !inter;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+static void how_to_play(void)
+{
+    static const char *const PAGES[3][14] = {
+        { "THE GEMS",
+          "Swap two neighbouring gems to make a line of three or more of",
+          "one color. Each color does something different in a battle:",
+          "",
+          "  \x1e Ruby       attacks the enemy",
+          "  \xFE Sapphire   raises your shield (it soaks up blows)",
+          "  \x03 Emerald    heals you",
+          "  \x04 Topaz      gives spark, the fuel for spells",
+          "  \xE9 Amethyst   charges the Prism meter (press P when full)",
+          "  \x1f Diamond    shards to spend at camp, and a little damage",
+          "",
+          "Gems that fall into new lines cascade, and every cascade step",
+          "multiplies what it does. Mouse: click a gem, then a neighbour,",
+          "or drag. Keys: arrows to move, Space to pick, arrow to swap." },
+        { "SPECIAL GEMS AND HAZARDS",
+          "",
+          "  4 in a line     a Flare: when matched it clears its whole",
+          "                  row (or column)",
+          "  an L or a T     a Nova: blasts the 3x3 around it",
+          "  5 in a line     a Prism: swap it with any gem to clear",
+          "                  every gem of that color",
+          "",
+          "  Gloom stones    can't be moved or matched; a match next to",
+          "                  one shatters it (and hits the enemy)",
+          "  Frozen gems     can't be moved, but still match: matching",
+          "                  one thaws it",
+          "",
+          "Sunburst (a spell) burns away all gloom and frost at once." },
+        { "BATTLES, SPELLS AND MODES",
+          "The enemy shows its next move and a countdown: each of your",
+          "moves counts it down. Plan your shield for the heavy blows!",
+          "Spells (keys 1-5, or click them) spend spark. You learn a new",
+          "one each time you restore a region's color.",
+          "",
+          "STORY     eleven battles across six regions. Lose, and you keep",
+          "          your shards: spend them at camp and try again.",
+          "DAILY     the same puzzle for everyone today: 30 moves for the",
+          "          best score. Your first run is the one that counts.",
+          "GAUNTLET  endless waves; health carries over between them.",
+          "",
+          "Scores go to this BBS's Hall of Fame and, if your sysop has",
+          "joined, the A-Net InterBBS boards. C opens the lobby anywhere." },
+    };
+    int page = 0;
+    for (;;) {
+        int i, k;
+        char t[40];
+        scr_clear(ATTR(GRAY, BLACK));
+        ui_buttons_reset();
+        snprintf(t, sizeof t, "page %d of 3", page + 1);
+        ui_header("How to play", t, LCYAN);
+        scr_put(6, 3, PAGES[page][0], ATTR(YELLOW, BLACK));
+        for (i = 1; i < 14; i++) scr_put(6, 4 + i, PAGES[page][i], ATTR(GRAY, BLACK));
+        if (page == 0) {
+            static const uint8_t C[6] = { LRED, LBLUE, LGREEN, YELLOW, LMAGENTA, LCYAN };
+            for (i = 0; i < 6; i++) scr_putc(8, 9 + i, (unsigned char)PAGES[0][4 + i][2], ATTR(C[i], BLACK));
+        }
+        ui_footer("~Left/~Right or click: page   ~Q back");
+        scr_flush();
+        k = ui_wait(-1);
+        if (k == KEY_HANGUP || k == KEY_ESC || k == 'q' || k == 'Q') return;
+        if (k == KEY_LEFT || k == KEY_PGUP) page = (page + 2) % 3;
+        else if (k == KEY_RIGHT || k == KEY_PGDN || k == ' ' || k == KEY_ENTER || k == KEY_MOUSE) {
+            if (page == 2 && k != KEY_RIGHT && k != KEY_PGDN) return;
+            page = (page + 1) % 3;
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ */
+static void options(Player *p)
+{
+    int sel = 0;
+    for (;;) {
+        static const char *NAMES[4] = { "Mouse", "Sound effects", "Music", "Lobby chat ticker" };
+        int *val[4];
+        int i, k;
+        char t[100];
+        val[0] = &p->pref_mouse; val[1] = &p->pref_sound; val[2] = &p->pref_music; val[3] = &p->pref_ticker;
+        scr_clear(ATTR(GRAY, BLACK));
+        ui_buttons_reset();
+        ui_header("Options", NULL, LCYAN);
+        scr_put(6, 3, "Your terminal:", ATTR(DGRAY, BLACK));
+        scr_put(21, 3, fx_describe(), ATTR(LCYAN, BLACK));
+        for (i = 0; i < 4; i++) {
+            uint8_t bg = i == sel ? BLUE : BLACK;
+            snprintf(t, sizeof t, " %d  %-20s %s ", i + 1, NAMES[i], *val[i] ? "ON " : "OFF");
+            scr_put(10, 6 + i * 2, t, ATTR(WHITE, bg));
+            scr_put(35, 6 + i * 2, *val[i] ? "ON " : "OFF", ATTR(*val[i] ? LGREEN : LRED, bg));
+            ui_button(10, 6 + i * 2, (int)strlen(t), '1' + i);
+        }
+        scr_put(10, 16, "Mouse, sound and music need SyncTERM (music: SyncTERM 2.0).", ATTR(DGRAY, BLACK));
+        scr_put(10, 17, "Every part of the game also works with the keyboard alone.", ATTR(DGRAY, BLACK));
+        ui_footer("~1-~4 or click: switch   ~Q back");
+        scr_flush();
+        k = ui_wait(-1);
+        if (k == KEY_MOUSE) k = ui_button_at(g_mouse.x, g_mouse.y);
+        if (k == KEY_HANGUP || k == KEY_ESC || k == 'q' || k == 'Q') break;
+        if (k == KEY_UP) sel = (sel + 3) % 4;
+        else if (k == KEY_DOWN) sel = (sel + 1) % 4;
+        else if (k == KEY_ENTER || k == ' ') k = '1' + sel;
+        if (k >= '1' && k <= '4') {
+            sel = k - '1';
+            *val[sel] = !*val[sel];
+            g_fx.mouse = p->pref_mouse; g_fx.sound = p->pref_sound; g_fx.music = p->pref_music;
+            fx_apply_prefs();
+            if (sel == 2 && p->pref_music) fx_music(MUS_TITLE);
+            fx_sfx(SFX_CLICK, 0);
+        }
+    }
+    player_save(p);
+}
+
+/* ------------------------------------------------------------------ */
+void title_loop(Player *p)
+{
+    int sel = 0;
+    unsigned t = 0;
+    uint64_t anim = 0;
+    uint64_t last = term_now();
+    fx_music(MUS_TITLE);
+    for (;;) {
+        int k, i;
+        draw_title(p, sel, t);
+        k = term_key(ui_tick_left(&anim, 110));
+        fx_poll();
+        t += (unsigned)ui_ticks(&anim, 110);
+        if (k == KEY_NONE) {
+            if (term_now() - last > 5 * 60 * 1000) return;     /* idle at the title */
+            continue;
+        }
+        last = term_now();
+        if (k == KEY_HANGUP) return;
+        if (k == KEY_MOUSE) {
+            int id;
+            if (g_mouse.motion || !g_mouse.press) {
+                id = ui_button_at(g_mouse.x, g_mouse.y);
+                for (i = 0; i < NMENU; i++) if (MENU[i].key == id) sel = i;
+                continue;
+            }
+            k = ui_button_at(g_mouse.x, g_mouse.y);
+            if (k < 0) continue;
+        }
+        if (k == KEY_UP) { sel = (sel + NMENU - 1) % NMENU; continue; }
+        if (k == KEY_DOWN) { sel = (sel + 1) % NMENU; continue; }
+        if (k == KEY_LEFT || k == KEY_RIGHT) { sel = (sel + 4) % NMENU; continue; }
+        if (k == KEY_ENTER || k == ' ') k = MENU[sel].key;
+        if (k >= 'a' && k <= 'z') k -= 32;
+        if (k == KEY_ESC) {                           /* Esc can be half of a garbled report: ask */
+            if (!ui_confirm("Leave ANetPRISM and go back to the BBS?")) { if (!term_online()) return; scr_invalidate(); continue; }
+            k = 'Q';
+        }
+        for (i = 0; i < NMENU; i++) if (MENU[i].key == k) sel = i;
+        switch (k) {
+            case 'S': fx_sfx(SFX_CLICK, 0); story_run(p); break;
+            case 'D': fx_sfx(SFX_CLICK, 0); daily_run(p); break;
+            case 'G': fx_sfx(SFX_CLICK, 0); gauntlet_run(p); break;
+            case 'L': lobby_run(); break;
+            case 'H': hall_of_fame(); break;
+            case 'I': how_to_play(); break;
+            case 'O': options(p); break;
+            case 'Q': return;
+        }
+        if (!term_online()) return;
+        fx_music(MUS_TITLE);
+        scr_invalidate();
+    }
+}

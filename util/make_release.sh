@@ -4,10 +4,10 @@
 # directory is missing is skipped.  Usage: util/make_release.sh [version]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VER="${1:-1.0.7}"
+VER="${1:-1.0.8}"
 NAME="anetprism_v$VER"
 REL="releases/$NAME"
-rm -rf "$REL"
+if [ -e "$REL" ]; then echo "Refusing to overwrite existing release directory: $REL" >&2; exit 1; fi
 mkdir -p "$REL"
 
 # FILE_ID.DIZ for one archive: the shared description plus the platform
@@ -34,7 +34,7 @@ package() {
     local pkg="${NAME}_$platform" out="$REL/${NAME}_$platform"
     mkdir -p "$out/docs"
     cp "$dir/$bin" "$out/"
-    if command -v "$strip" >/dev/null 2>&1; then "$strip" "$out/$bin"; fi
+    # Preserve the exact bytes qualified natively; do not strip the staged copy.
     cp docs/*.md "$out/docs/"
     cp README.md "$out/"
     write_diz "$out/FILE_ID.DIZ" "$what" "$uses"
@@ -57,12 +57,7 @@ package win32            build-win32  anetprism.exe i686-w64-mingw32-strip   zip
     "FOR: Windows 32-bit (console door)" "BBS: Synchronet, Mystic, others"
 
 # source: everything needed to build, nothing generated (always under anetprism/)
-BASE="$(basename "$PWD")"
-SRC=anetprism
-( cd .. && { [ "$BASE" = "$SRC" ] || ln -sfn "$BASE" "$SRC"; } && \
-  zip -qr "$OLDPWD/$REL/${NAME}_source.zip" "$SRC" \
-    -x "$SRC/build*" "$SRC/releases/*" "$SRC/data/*" "$SRC/hub/*" "$SRC/dev-history/*" "*.cfg" "*/.git/*" "$SRC/third_party/OpenDoors/build/*"; \
-  rc=$?; [ "$BASE" = "$SRC" ] || rm -f "$SRC"; exit $rc )
+python3 util/package_source.py "$REL/${NAME}_source.zip"
 write_diz "$REL/FILE_ID.DIZ" "FOR: source code (C99 + CMake), any OS" "Builds Linux, Pi and Windows doors"
 ( cd "$REL" && zip -q "${NAME}_source.zip" FILE_ID.DIZ && rm -f FILE_ID.DIZ )
 echo "packaged $REL/${NAME}_source.zip"

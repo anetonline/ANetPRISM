@@ -7,6 +7,7 @@
  * from cron or the Task Scheduler).  Hub configuration: hub/sync.json. */
 #ifndef APR_IBBS_H
 #define APR_IBBS_H
+#include <stddef.h>
 
 #define IBBS_GAME     "anetprism"
 #define IBBS_HUB      "https://scores.a-net.online"
@@ -21,8 +22,9 @@
 typedef struct { char bbs[33], player[33]; long score; } IbbsRow;
 typedef struct { char url[256], game[49], bbs[65], secret[160], chat_url[256]; } IbbsCfg;
 
+int ibbs_queue_date(const char *player,long score,const char *board,long date);
 int  ibbs_enabled(void);                                    /* hub/sync.json present */
-void ibbs_queue(const char *player, long score, const char *board);
+int ibbs_queue(const char *player, long score, const char *board);
 int  ibbs_board(const char *board, IbbsRow *rows, int max, long *age_s);   /* cached copy */
 void ibbs_spawn_sync(void);                                 /* background, never blocks */
 void ibbs_nudge(void);                                      /* a sync soon after a new score (at most once a minute) */

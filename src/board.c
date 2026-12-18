@@ -47,10 +47,16 @@ static int makes_line(const Board *b, int x, int y, uint8_t t)
     return 0;
 }
 
+#ifdef APR_BOARD_TESTING
+int apr_force_board_fallback;
+#endif
 void board_fill(Board *b)
 {
     int x, y, tries, dummy;
     for (tries = 0; tries < 100; tries++) {
+#ifdef APR_BOARD_TESTING
+        if(apr_force_board_fallback) break;
+#endif
         for (y = 0; y < BH; y++)
             for (x = 0; x < BW; x++) {
                 int k;
@@ -61,6 +67,14 @@ void board_fill(Board *b)
         if (board_find_move(b, &dummy, &dummy, &dummy, &dummy)) return;
         for (y = 0; y < BH; y++) for (x = 0; x < BW; x++) b->g[y][x].t = GEM_EMPTY;
     }
+    /* Bounded last resort, only after the existing 100 weighted attempts.
+     * Latin stripes have no matches; this small motif guarantees a legal swap.
+     * Normal random generation and shuffle's permutation attempts are unchanged. */
+    for(y=0;y<BH;y++) for(x=0;x<BW;x++) {
+        Gem *g=&b->g[y][x]; memset(g,0,sizeof *g);
+        g->t=(uint8_t)((x+2*y)%NCOLORS);
+    }
+    b->g[0][0].t=0; b->g[0][1].t=1; b->g[0][2].t=0; b->g[1][1].t=0;
 }
 
 int board_adjacent(int x1, int y1, int x2, int y2)

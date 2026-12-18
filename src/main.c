@@ -1,3 +1,6 @@
+#ifndef _WIN32
+#define _POSIX_C_SOURCE 200809L
+#endif
 /* ANetPRISM -- a match-three duel RPG door for BBS systems.
  * by StingRay - A-Net Online BBS
  *
@@ -5,6 +8,7 @@
  * record, then the title screen.  The modes are story.c, daily.c and the
  * Gauntlet (story.c); battles battle.c; the board board.c/play.c. */
 #include "OpenDoor.h"
+#include "dropfile.h"
 #include "term.h"
 #include "fx.h"
 #include "ui.h"
@@ -27,67 +31,13 @@
 #define strcasecmp _stricmp
 #else
 #include <strings.h>
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
 
 static Player g_player;
 static int    g_have_player = 0, g_locked = 0, g_term_up = 0;
-
-/* ------------------------------------------------------------------ */
-/*  DOOR32.SYS fix-ups (the same as ANetRACE's and ANetFLIGHT's)       */
-/* ------------------------------------------------------------------ */
-/* 1. A negative handle (written by some BBSes for "use stdio") becomes a
- *    local/stdio session: lines 1-2 become 0 / 0.
- * 2. On Windows, comm type 0 still carries a baud rate, which makes
- *    OpenDoors try a serial port; line 3 becomes 0.
- * A real handle is never touched; OpenDoors gets a copy, not the BBS's file.
- * Only a file named *door32.sys is ever rewritten: a DOOR.SYS starts with
- * "COM0:", which also reads as 0. */
-static char g_fixed_drop[64];
-
-static int is_door32(const char *path)
-{
-    size_t n = strlen(path);
-    return n >= 10 && strcasecmp(path + n - 10, "door32.sys") == 0;
-}
-
-static void fix_drop_file(int argc, char *argv[])
-{
-    int i;
-    for (i = 1; i < argc - 1; i++) {
-        if (strcasecmp(argv[i], "-D") == 0 || strcasecmp(argv[i], "-DROPFILE") == 0) {
-            FILE *in = fopen(argv[i + 1], "r"), *out;
-            char line[256], l1[64] = "", l2[64] = "";
-            int n = 0, neg, local_win = 0;
-            if (!in) return;
-            if (!is_door32(argv[i + 1])) { fclose(in); return; }
-            if (!fgets(l1, sizeof l1, in) || !fgets(l2, sizeof l2, in)) { fclose(in); return; }
-            neg = atoi(l2) < 0;
-#ifdef _WIN32
-            local_win = neg || atoi(l1) == 0;
-#endif
-            if (!neg && !local_win) { fclose(in); return; }
-            rewind(in);
-#ifdef _WIN32
-            snprintf(g_fixed_drop, sizeof g_fixed_drop, "od%ddoor32.sys", (int)getpid());
-#else
-            snprintf(g_fixed_drop, sizeof g_fixed_drop, "/tmp/od%ddoor32.sys", (int)getpid());
-#endif
-            out = fopen(g_fixed_drop, "w");
-            if (!out) { fclose(in); g_fixed_drop[0] = '\0'; return; }
-            while (fgets(line, sizeof line, in)) {
-                n++;
-                if (n <= 2) fputs(neg ? "0\n" : line, out);
-                else if (n == 3 && local_win) fputs("0\n", out);
-                else fputs(line, out);
-            }
-            fclose(in); fclose(out);
-            argv[i + 1] = g_fixed_drop;
-            return;
-        }
-    }
-}
 
 /* ------------------------------------------------------------------ */
 /*  Start in the door's own folder                                     */
@@ -223,6 +173,11 @@ int main(int argc, char *argv[])
         printf("ANetPRISM v%s\n", APR_VERSION);
         return 0;
     }
+    if(argc==2 && !strcmp(argv[1],"--rebuild-scores")) {
+        int ok=scores_rebuild();
+        puts(ok ? "Scores rebuilt; historical indexes and names preserved." : "Scores were not replaced; inspect permissions and player records.");
+        return !ok;
+    }
     {
         int rc = ibbs_cli(argc, argv);       /* --enroll / --sync / --interbbs-test */
         if (rc >= 0) return rc;
@@ -230,12 +185,13 @@ int main(int argc, char *argv[])
         if (rc >= 0) return rc;
     }
     ibbs_quiet();
-    fix_drop_file(argc, argv);
+    atexit(dropfile_cleanup);
+    dropfile_fix(argc, argv);
     od_parse_cmd_line(argc, argv);
     od_control.od_disable |= DIS_NAME_PROMPT | DIS_BPS_SETTING;
     snprintf(od_control.od_prog_name, sizeof od_control.od_prog_name, "ANetPRISM");
     od_init();
-    if (g_fixed_drop[0]) remove(g_fixed_drop);
+    dropfile_cleanup();
     od_control.od_page_pausing = FALSE;
     od_control.od_inactivity = 0;          /* the game keeps its own idle timers */
     od_control.od_disable_inactivity = TRUE;
@@ -261,7 +217,14 @@ int main(int argc, char *argv[])
     signal(SIGHUP, on_signal);
     signal(SIGINT, on_signal);
 #endif
-    player_load(&g_player, name);
+    if (player_load(&g_player, name)<0) {
+        const char *lines[]={"Your player record could not be safely read.",
+                             "Please ask your sysop to check data/players.",
+                             "Your existing progress has been kept."};
+        ui_dialog("Player record unavailable",lines,3,LRED,0,20000);
+        od_exit(1,FALSE);
+        return 1;
+    }
     g_have_player = 1;
     g_fx.mouse = g_player.pref_mouse;
     g_fx.sound = g_player.pref_sound;

@@ -160,12 +160,15 @@ int play_input(Play *p, int key, Move *mv)
             if (!on) { p->px = -1; mv->kind = MV_CLICK; mv->mx = g_mouse.x; mv->my = g_mouse.y; return MV_CLICK; }
             p->show_cursor = 0;
             p->px = x; p->py = y;
-            return select_or_swap(p, x, y, mv);
+            { int r=select_or_swap(p,x,y,mv);
+              if(r==MV_SWAP) p->px=-1; /* consume this press; its release is not another drag */
+              return r;
+            }
         }
         if (g_mouse.release) {
             /* a drag from one gem onto its neighbour swaps them */
             int r = MV_NONE;
-            if (on && p->px >= 0 && board_adjacent(p->px, p->py, x, y)) {
+            if ((g_mouse.button==0 || g_mouse.button==-1) && on && p->px >= 0 && board_adjacent(p->px, p->py, x, y)) {
                 mv->kind = MV_SWAP; mv->x1 = p->px; mv->y1 = p->py; mv->x2 = x; mv->y2 = y;
                 p->sel = 0;
                 r = MV_SWAP;
@@ -173,7 +176,7 @@ int play_input(Play *p, int key, Move *mv)
             p->px = -1;
             return r;
         }
-        if (g_mouse.press && g_mouse.button == 2) { p->sel = 0; return MV_NONE; }
+        if (g_mouse.press && g_mouse.button == 2) { p->px=-1; p->sel = 0; return MV_NONE; }
         return MV_NONE;
     }
     switch (key) {

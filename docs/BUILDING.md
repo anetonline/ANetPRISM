@@ -29,7 +29,7 @@ builds:
 
 A target whose compiler isn't installed is skipped. Then
 
-    util/make_release.sh 1.0.7
+    util/make_release.sh 1.0.8
 
 packages one archive per platform, plus the source, into `releases/`.
 
@@ -50,10 +50,8 @@ normal build needs no Python:
 
 ## Tests
 
-    cc -std=c99 -Wall -Wextra -Isrc tests/test_board.c src/board.c -o test_board && ./test_board
-
-checks the board rules: matches, specials, cascades, hazards, shuffles.
-
-`cmake -S . -B build-test -DAPR_TESTING=ON` builds a test-only door with
-two extra battle keys (`!` plays the hint, `~` or `z` wins the battle) for
-scripted runs. Never ship that build.
+Run the permanent suite with `util/regression.sh`. This includes board stress,
+Daily clock and input tests, concurrent persistence/locking, a loopback mock hub,
+and original-v1.0.7 upgrade/rollback qualification. See [TESTING.md](TESTING.md)
+for native Windows, sanitizers, Valgrind, benchmarks and test-only build options.
+Release executables must use `-DBUILD_TESTING=OFF -DAPR_TESTING=OFF`.

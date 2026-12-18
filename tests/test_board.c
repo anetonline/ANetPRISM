@@ -37,7 +37,7 @@ static void test_fill(void)
     Board b;
     Mask mk;
     int seed, d;
-    for (seed = 1; seed < 300; seed++) {
+    for (seed = 1; seed <= 100000; seed++) {
         board_seed(&b, (uint32_t)seed);
         board_fill(&b);
         CHECK(board_find(&b, &mk, NULL, NULL, -1, -1, -1, -1, NULL) == 0);
@@ -160,6 +160,13 @@ static void test_shuffle(void)
 
 int main(void)
 {
+#ifdef APR_BOARD_TESTING
+    { extern int apr_force_board_fallback; Board b; Mask mk; int d,i;
+      board_seed(&b,1); apr_force_board_fallback=1; board_fill(&b); apr_force_board_fallback=0;
+      for(i=0;i<BW*BH;i++) CHECK(b.g[i/BW][i%BW].t<NCOLORS);
+      CHECK(board_find(&b,&mk,NULL,NULL,-1,-1,-1,-1,NULL)==0);
+      CHECK(board_find_move(&b,&d,&d,&d,&d)); }
+#endif
     test_fill();
     test_determinism();
     test_swap_and_flare();
