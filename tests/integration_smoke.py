@@ -4,7 +4,7 @@ if not __debug__:raise RuntimeError('Assertions required')
 root=pathlib.Path(__file__).resolve().parent.parent
 base=pathlib.Path(sys.argv[1]).resolve();base.mkdir(parents=True,exist_ok=True)
 exe=pathlib.Path(sys.argv[2]).resolve();results=[]
-def session(label,disconnect=False):
+def session(label,disconnect=False,delay=0):
  d=base/label;d.mkdir();shutil.copy2(exe,d/'anetprism');(d/'data').mkdir();name='Disconnect Tester' if disconnect else 'Integration Tester';(d/'data/names.dat').write_text(name+'\t'+name+'\n')
  listener=socket.socket();listener.bind(('127.0.0.1',0));listener.listen();client=socket.create_connection(listener.getsockname());server,_=listener.accept();listener.close()
  drop=d/'door32.sys';text=f'2\n{server.fileno()}\n38400\nISOLATED BBS RC TEST\n1\n{name}\n{name}\n100\n60\n1\n1\n';drop.write_text(text)
@@ -26,6 +26,8 @@ def session(label,disconnect=False):
  try:
   expect(b'Daily:')
   if disconnect:
+   if delay:drain(delay)
+   kept=next((d/'data/players').glob('*.ply')).read_text()
    client.shutdown(socket.SHUT_RDWR);client.close()
    # Wait without the closed descriptor in select.
    p.wait(timeout=10)
@@ -52,7 +54,12 @@ def session(label,disconnect=False):
    send(b'g');expect(b'The Gauntlet');send(b'\r',1);send(b'h');send(b'\x1b[C');send(b'q');expect(b'End this Gauntlet');send(b'y');expect(b'The Gauntlet ends');send(b'\r');expect(b'Daily:');send(b'q',3);p.wait(timeout=5)
    assert b'\x1b[?7h\x1b[?25h' in out
    assert termios.tcgetattr(s)==before,'TTY not restored'
-  assert p.returncode==(1 if disconnect else 0),p.returncode
+  # After a hang-up, 1 means OpenDoors saw it first and 0 that the door did.
+  # Both save and unlock; anything else (a signal is negative) is a failure.
+  assert p.returncode in ((0,1) if disconnect else (0,)),p.returncode
+  if disconnect:
+   fields=lambda t:{k:v for k,v in (x.split('=',1) for x in t.splitlines() if '=' in x) if k!='last_seen'}
+   now=next((d/'data/players').glob('*.ply')).read_text();assert fields(now)==fields(kept) and len(fields(now))>10,(kept,now)
   assert termios.tcgetattr(s)==before,'TTY not restored'
   for guard in (d/'data/players').glob('*.guard'):
    with guard.open('rb') as lock:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -63,5 +70,5 @@ def session(label,disconnect=False):
   if p.poll() is None:p.terminate();p.wait(timeout=5)
   (d/'remote.ansi').write_bytes(out);(d/'sysop.ansi').write_bytes(local)
   client.close();os.close(m);os.close(s)
-session('tcp-session');session('tcp-disconnect',True)
+session('tcp-session');[session(f'tcp-disconnect-{i}',True,i*.07) for i in range(12)]
 (base/'results.json').write_text(json.dumps(results,indent=2)+'\n');print(json.dumps(results,indent=2))
