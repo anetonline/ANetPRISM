@@ -112,7 +112,9 @@ every wave cleared.
 - The **Hall of Fame** (H on the title screen) shows this BBS's career,
   today's Daily Prism and Gauntlet boards, and - if your sysop has joined
   the A-Net Score Hub - the same three boards across every board on the
-  hub (press I).
+  hub (press I). The InterBBS Daily tab shows today's scores when the hub
+  keeps a board per day; on a hub that doesn't, it is titled **Best Daily
+  Prism** and shows each player's best run of any day.
 
 ## The lobby
 
@@ -125,4 +127,22 @@ you play (Options can turn that off).
 ## Options
 
 Mouse, sound effects, music and the lobby ticker can each be switched off.
-The top line shows what your terminal can do.
+The top line names your terminal and shows what it can do.
+
+**Colors** chooses between the classic 16-color look, the 256-color PRISM
+(shaded gems on a glass board, a rainbow title, gradient bars) and 24-bit
+color (smoothly lit gems with a passing sheen, a night-sky title, and a
+world map whose gray regions keep a ghost of their color until you win
+them back). *Auto* (the default) picks the most your terminal says it can
+show: 24-bit for SyncTERM in its graphical modes and terminals known for
+it, 256 colors for other modern terminals such as xterm, Windows Terminal,
+PuTTY, iTerm2 and GNOME Terminal. Press **V** in any battle, the Daily
+Prism or the Gauntlet (or on the title screen) to cycle 16 / 256 / 24-bit;
+the game remembers your choice.
+
+**PRISM HD** (SyncTERM in a graphical mode with 8x16 characters, which is
+the usual 80x25) draws the gems as real pixel art over the board. The first
+time on each BBS SyncTERM is sent the gem pictures (74 KB) and keeps them in
+its cache. V reaches it after 24-bit.
+
+Every key shown on the bottom line can also be clicked.

@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include "gfx.h"
 
-#define APR_VERSION "1.0.10"
+#define APR_VERSION "1.1.0"
 #define APR_NAME    "ANetPRISM"
 
 /* ---------------------------------------------------------------- world */
@@ -71,6 +71,7 @@ typedef struct {
     int  daily_done;                    /* scored attempt used today */
     /* settings */
     int  pref_mouse, pref_sound, pref_music, pref_ticker;
+    int  pref_color;                    /* 0 auto, 1 16, 2 256, 3 24-bit, 4 HD (fx.h COLOR_*) */
     long first_seen, last_seen;
 } Player;
 

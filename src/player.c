@@ -146,6 +146,7 @@ int player_load(Player *p, const char *name)
         L("gauntlet_best", gauntlet_best); I("gauntlet_wave", gauntlet_wave);
         L("daily_date", daily_date); L("daily_score", daily_score); L("daily_best", daily_best); I("daily_done", daily_done);
         I("pref_mouse", pref_mouse); I("pref_sound", pref_sound); I("pref_music", pref_music); I("pref_ticker", pref_ticker);
+        I("pref_color", pref_color);
         L("first_seen", first_seen); L("last_seen", last_seen);
 #undef L
 #undef I
@@ -393,12 +394,14 @@ int player_save(const Player *p)
              "wins=%ld\nlosses=%ld\nbattles=%ld\ngauntlet_best=%ld\ngauntlet_wave=%d\n"
              "daily_date=%ld\ndaily_score=%ld\ndaily_best=%ld\ndaily_done=%d\n"
              "pref_mouse=%d\npref_sound=%d\npref_music=%d\npref_ticker=%d\n"
+             "pref_color=%d\n"
              "first_seen=%ld\nlast_seen=%ld\n",
              p->name, p->stage, p->tier, p->career, p->shards,
              p->up[UP_VITALITY], p->up[UP_EDGE], p->up[UP_WARD], p->up[UP_WELL],
              p->wins, p->losses, p->battles, p->gauntlet_best, p->gauntlet_wave,
              p->daily_date, p->daily_score, p->daily_best, p->daily_done,
              p->pref_mouse, p->pref_sound, p->pref_music, p->pref_ticker,
+             p->pref_color >= 0 && p->pref_color <= 4 ? p->pref_color : 0,
              p->first_seen, (long)time(NULL));
     ok = apr_atomic(path, text);
     /* Rankings always scan authoritative records; refresh the derived index

@@ -3,6 +3,7 @@
 #include "term.h"
 #include "fx.h"
 #include "chat.h"
+#include "pal.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -14,6 +15,20 @@ void ui_header(const char *left, const char *right, uint8_t accent)
     static const uint8_t PRISM_COLS[5] = { LRED, YELLOW, LGREEN, LCYAN, LMAGENTA };
     const char *word = "ANetPRISM";
     int i;
+    if (term_256()) {                     /* a deep blue bar, fading to the right */
+        Color bg[81];
+        for (i = 1; i <= 80; i++)
+            bg[i] = term_24bit() ? pal_mix(TC(36, 52, 175), TC(6, 8, 40), (i - 1) * 256 / 79)
+                                 : (Color)(i < 14 ? 20 : i < 34 ? 19 : i < 58 ? 18 : 17);
+        for (i = 1; i <= 80; i++) scr_putc2(i, 1, ' ', WHITE, bg[i]);
+        scr_putc2(2, 1, 0xDE, 20, BLACK);
+        for (i = 0; word[i]; i++)
+            scr_putc2(3 + i, 1, (unsigned char)word[i], i < 4 ? 231 : term_24bit() ? pal_hsv((i - 4) * 62, 190, 255) : PAL_HUE[(i - 4) * 4], bg[3 + i]);
+        scr_putc2(13, 1, 0xB3, 69, bg[13]);
+        for (i = 0; left && left[i] && 15 + i <= 80; i++) scr_putc2(15 + i, 1, (unsigned char)left[i], accent, bg[15 + i]);
+        if (right) for (i = 0; right[i]; i++) { int x = 79 - (int)strlen(right) + i; if (x >= 1 && x <= 80) scr_putc2(x, 1, (unsigned char)right[i], 123, bg[x]); }
+        return;
+    }
     scr_fill(1, 1, 80, 1, ' ', ATTR(WHITE, BLUE));
     scr_put(2, 1, "\xDE", ATTR(BLUE, BLACK));
     for (i = 0; word[i]; i++) scr_putc(3 + i, 1, (unsigned char)word[i], ATTR(i < 4 ? WHITE : PRISM_COLS[(i - 4) % 5], BLUE));
@@ -22,16 +37,58 @@ void ui_header(const char *left, const char *right, uint8_t accent)
     if (right) scr_put(79 - (int)strlen(right), 1, right, ATTR(LCYAN, BLUE));
 }
 
+/* a footer key's name ("Q", "Left", "PgUp") as the key it stands for */
+static int footer_key(const char *n, int len)
+{
+    static const struct { const char *name; int key; } K[] = {
+        { "Left", KEY_LEFT }, { "Right", KEY_RIGHT }, { "Up", KEY_UP }, { "Down", KEY_DOWN },
+        { "Enter", KEY_ENTER }, { "Esc", KEY_ESC }, { "PgUp", KEY_PGUP }, { "PgDn", KEY_PGDN }, { "Tab", KEY_TAB },
+    };
+    size_t i;
+    if (len == 1) return (unsigned char)n[0];
+    for (i = 0; i < sizeof K / sizeof K[0]; i++) if ((int)strlen(K[i].name) == len && !strncmp(K[i].name, n, (size_t)len)) return K[i].key;
+    return 0;                                   /* "/help" and such: shown, not clickable */
+}
+
+static char g_footer[160];                      /* the last footer, for hover repaints */
+static int  g_footer_hot = 0;                   /* the key lit under the pointer, 0 none */
+
 void ui_footer(const char *keys)
 {
-    /* "~K label": a character after '~' is a key, shown bright */
-    int x = 2, bright = 0;
+    /* "~K label": a character after '~' is a key, shown bright.  Each key
+     * and its label (up to the next key or a double space) can be clicked;
+     * with hover reports the one under the pointer lights up. */
+    char ch[80];
+    int br[80], len = 0, i;
     const char *p;
+    if (keys != g_footer) snprintf(g_footer, sizeof g_footer, "%s", keys);
+    g_footer_hot = 0;
+    term_hot_clear_row(24);
     scr_fill(1, 24, 79, 1, ' ', ATTR(GRAY, BLACK));
-    for (p = keys; *p && x < 80; p++) {
-        if (*p == '~') { bright = 1; continue; }
-        scr_putc(x++, 24, (unsigned char)*p, bright ? ATTR(YELLOW, BLACK) : ATTR(DGRAY, BLACK));
-        bright = 0;
+    for (p = keys; *p && len < 78; p++) {
+        if (*p == '~' && p[1]) { p++; ch[len] = *p; br[len++] = 1; }
+        else { ch[len] = *p; br[len++] = 0; }
+    }
+    for (i = 0; i < len; i++) scr_putc(2 + i, 24, (unsigned char)ch[i], br[i] ? ATTR(YELLOW, BLACK) : ATTR(DGRAY, BLACK));
+    for (i = 0; i < len; ) {
+        int j = i, k, key, end;
+        if (!br[i]) { i++; continue; }
+        while (j < len && br[j]) j++;           /* the key's name: a run of bright characters */
+        key = footer_key(ch + i, j - i);
+        for (k = j; k < len && !br[k] && !(ch[k] == ' ' && k + 1 < len && ch[k + 1] == ' '); k++) ;
+        end = k;
+        while (end > i && ch[end - 1] == ' ') end--;
+        if (key) {
+            term_hot_add(2 + i, 24, end - i, key);
+            if (fx_hover_on() && g_mouse.y == 24 && g_mouse.x >= 2 + i && g_mouse.x < 2 + end) {
+                int m;
+                g_footer_hot = key;
+                for (m = i; m < end; m++)
+                    scr_putc2(2 + m, 24, (unsigned char)ch[m], br[m] ? (term_24bit() ? TC(255, 236, 120) : YELLOW) : WHITE,
+                              term_24bit() ? TC(32, 48, 130) : BLUE);
+            }
+        }
+        i = k > j ? k : j;
     }
 }
 
@@ -42,12 +99,64 @@ void ui_bar(int x, int y, int w, long val, long max, uint8_t full, uint8_t empty
     if (val < 0) val = 0;
     if (val > max) val = max;
     fill2 = (int)((val * w * 2 + max - 1) / max);          /* half cells */
+    if (term_256()) {                     /* the filled part brightens toward its end */
+        const uint8_t *ramp = pal_ramp_of(full);
+        if (term_24bit()) {               /* a smooth fill, a lit edge, a dim track */
+            Color base = pal_rgb(full);
+            for (i = 0; i < w; i++) {
+                int f = fill2 - i * 2;
+                Color c = pal_light(base, w > 1 ? -110 + i * 150 / (w - 1) : 0);
+                if (f >= 2) scr_putc2(x + i, y, 0xDB, c, BLACK);
+                else if (f == 1) scr_putc2(x + i, y, 0xDD, pal_light(c, 90), pal_light(base, -200));
+                else scr_putc2(x + i, y, 0xDB, pal_light(base, -205), BLACK);
+            }
+            return;
+        }
+        for (i = 0; i < w; i++) {
+            int f = fill2 - i * 2;
+            uint8_t c = full == WHITE ? 231 : ramp[w > 1 ? 3 + (i * 2) / (w - 1) : 5];
+            if (f >= 2) scr_putc2(x + i, y, 0xDB, c, BLACK);
+            else if (f == 1) scr_putc2(x + i, y, 0xDD, c, ramp[0]);
+            else scr_putc2(x + i, y, 0xB0, ramp[1], BLACK);
+        }
+        return;
+    }
     for (i = 0; i < w; i++) {
         int f = fill2 - i * 2;
         if (f >= 2) scr_putc(x + i, y, 0xDB, ATTR(full, BLACK));
         else if (f == 1) scr_putc(x + i, y, 0xDD, ATTR(full, empty));
         else scr_putc(x + i, y, 0xB0, ATTR(empty, BLACK));
     }
+}
+
+static int *g_color_pref;
+void ui_color_enable(int *pref)
+{
+    g_color_pref = pref;
+    if (*pref < COLOR_AUTO || *pref >= NCOLOR_PREFS) *pref = COLOR_AUTO;
+    fx_set_color(*pref);
+}
+
+const char *ui_color_name(int pref)
+{
+    if (pref == COLOR_16) return "16 colors";
+    if (pref == COLOR_256) return "256 colors";
+    if (pref == COLOR_24BIT) return "24-bit color";
+    if (pref == COLOR_HD) return "PRISM HD";
+    return fx_can_hd() ? "Auto (PRISM HD)" : fx_can_24bit() ? "Auto (24-bit color)" : fx_can_256() ? "Auto (256 colors)" : "Auto (16 colors)";
+}
+
+/* V: 16 -> 256 -> 24-bit -> HD (where SyncTERM can) -> 16 */
+void ui_color_toggle(void)
+{
+    int to = fx_hd_on() ? COLOR_16 : term_24bit() ? (fx_can_hd() ? COLOR_HD : COLOR_16) : term_256() ? COLOR_24BIT : COLOR_256;
+    int untested = (to == COLOR_256 && !fx_can_256()) || (to == COLOR_24BIT && !fx_can_24bit());
+    if (g_color_pref) *g_color_pref = to;
+    fx_set_color(to);
+    fx_sfx(SFX_CLICK, 0);
+    ui_pop(untested ? 22 : 28, 22, ATTR(untested ? YELLOW : LCYAN, BLACK), "%s%s",
+           to == COLOR_HD ? "PRISM HD" : to == COLOR_24BIT ? "24-bit PRISM" : to == COLOR_256 ? "256-color PRISM" : "16 colors",
+           untested ? " (untested here)" : "");
 }
 
 static const int *g_ticker_flag;
@@ -89,7 +198,9 @@ void ui_pops_draw(void)
         if (p->ttl <= 0) continue;
         rise = (14 - p->ttl) / 4;
         at = p->ttl < 4 ? ATTR(DGRAY, BLACK) : p->at;
-        scr_put(p->x, p->y - rise, p->s, at);
+        if (term_24bit() && p->ttl < 8) scr_put2(p->x, p->y - rise, p->s, pal_mix(TC(0, 0, 0), pal_rgb(p->at & 15), p->ttl * 32), BLACK);
+        else if (term_256() && p->ttl < 6) scr_put2(p->x, p->y - rise, p->s, XGRAY(3 + p->ttl * 3), BLACK);   /* a smooth fade */
+        else scr_put(p->x, p->y - rise, p->s, at);
         p->ttl--;
     }
 }
@@ -143,6 +254,10 @@ int ui_wait(int ms)
         if (ms >= 0 && left <= 0) return KEY_NONE;
         k = term_key(ms < 0 || left > 200 ? 200 : (int)left);
         fx_poll();
+        if (k == KEY_MOUSE && g_mouse.motion && g_footer[0] && fx_hover_on() && term_hot_on_row(24)) {   /* this screen's own footer */
+            int h = g_mouse.y == 24 ? term_hot_at(g_mouse.x, 24) : 0;
+            if (h != g_footer_hot) { ui_footer(g_footer); scr_flush(); }   /* light the footer key under the pointer */
+        }
         if (k == KEY_MOUSE && !(g_mouse.press || g_mouse.wheel)) continue;   /* motion, releases */
         if (k != KEY_NONE) return k;
     }

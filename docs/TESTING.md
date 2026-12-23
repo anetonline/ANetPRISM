@@ -53,7 +53,7 @@ inventory/field report. Earlier repository versions share this serializer;
 optional-preference and unknown-key fixtures are also exercised. No real player
 records are used.
 
-For a full application, omit APR_TESTS_ONLY; OpenDoors is included and patched.
+For a full application, omit APR_TESTS_ONLY; OpenDoors is included (unmodified).
 Production builds should use `-DBUILD_TESTING=OFF -DAPR_TESTING=OFF`. Fault hooks
 exist only in regression targets; the forced board hook exists only in
 test_board. Daily clock and headless input stubs live entirely in tests/.
@@ -93,7 +93,7 @@ created by the focused mixed_interbbs CTest in build-test/mixed-clients. It does
 not configure a production BBS or contact a hub. Archive verification after packaging:
 
 ```
-python3 util/inspect_release.py releases/anetprism_v1.0.10
+python3 util/inspect_release.py releases/anetprism_v1.1.0
 ```
 
 It compares each packaged program with `util/release-binaries.sha256`.

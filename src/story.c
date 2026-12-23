@@ -10,6 +10,7 @@
 #include "chat.h"
 #include "lobby.h"
 #include "ibbs.h"
+#include "pal.h"
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
@@ -96,6 +97,11 @@ static void draw_region(int r, int x, int y, unsigned frame)
     }
 }
 
+/* 24-bit: a gray region keeps a ghost of its color, and the region being
+ * restored blooms from that ghost to full color (restore_scene) */
+#define GHOST_SAT 30
+static int g_bloom_region = -1, g_bloom_sat = 256;
+
 static void draw_map(const Player *p, unsigned frame, int show_label)
 {
     int r, i, next = p->tier > 0 ? -1 : (p->stage >= NSTAGES ? -1 : p->stage / 2);
@@ -119,7 +125,13 @@ static void draw_map(const Player *p, unsigned frame, int show_label)
     for (r = 0; r < NREGIONS; r++) {
         int x, y;
         draw_region(r, NODE_X[r], NODE_Y[r], frame);
-        if (!restored(p, r))
+        if (term_24bit() && (!restored(p, r) || r == g_bloom_region)) {
+            int sat = r == g_bloom_region ? g_bloom_sat : GHOST_SAT, dim = 170 + sat / 3;
+            for (y = NODE_Y[r] - 9; y <= NODE_Y[r] + 4; y++)
+                for (x = NODE_X[r] - 9; x <= NODE_X[r] + 9; x++)
+                    if (x >= 0 && x < PX_W && y >= 0 && y < PX_H && g_px[y][x] != BLACK)
+                        g_px[y][x] = pal_desat(g_px[y][x], sat, dim > 256 ? 256 : dim);
+        } else if (!restored(p, r))
             for (y = NODE_Y[r] - 9; y <= NODE_Y[r] + 4; y++)
                 for (x = NODE_X[r] - 9; x <= NODE_X[r] + 9; x++)
                     if (x >= 0 && x < PX_W && y >= 0 && y < PX_H) g_px[y][x] = grayed(g_px[y][x]);
@@ -141,6 +153,115 @@ static void draw_map(const Player *p, unsigned frame, int show_label)
 }
 
 /* ------------------------------------------------------------------ */
+/* The campfire: a small heat simulation
+ * (each cell takes the heat below it, a little cooler, nudged sideways)
+ * colored black - red - orange - yellow - white, embers drifting up, smoke,
+ * shaded logs in a ring of stones, and firelight that flickers on the
+ * ground and the sky.  Drawn into the pixel canvas columns 0-25, rows 4-33. */
+#define FIRE_W 14
+#define FIRE_H 18
+#define FIRE_X 6                         /* canvas column of the grid's left edge */
+#define FIRE_BASE 28                     /* canvas row of the grid's bottom row */
+#define FIRE_MAX 40
+#define NEMBERS 12
+typedef struct { float x, y, vx; int life; } Ember;
+static unsigned char g_heat[FIRE_H][FIRE_W];
+static Ember g_ember[NEMBERS];
+static unsigned g_fire_seed = 12345u;
+static int fire_rand(int n) { g_fire_seed = g_fire_seed * 1103515245u + 12345u; return (int)((g_fire_seed >> 16) % (unsigned)n); }
+
+static Color fire_color(int heat)
+{
+    static const struct { int at; Color c; } P[] = {
+        { 0, TC(20, 0, 0) }, { 6, TC(120, 12, 4) }, { 13, TC(200, 45, 6) }, { 20, TC(245, 105, 12) },
+        { 27, TC(255, 165, 30) }, { 33, TC(255, 215, 80) }, { 37, TC(255, 245, 170) }, { FIRE_MAX, TC(255, 255, 235) },
+    };
+    int i;
+    for (i = 1; i < (int)(sizeof P / sizeof P[0]); i++)
+        if (heat <= P[i].at) return pal_mix(P[i - 1].c, P[i].c, (heat - P[i - 1].at) * 256 / (P[i].at - P[i - 1].at));
+    return P[7].c;
+}
+
+static void fire_step(unsigned frame)
+{
+    int x, y, i;
+    for (x = 0; x < FIRE_W; x++) {                     /* the fuel: hottest in the middle */
+        int d = x * 2 - (FIRE_W - 1), base = FIRE_MAX - (d < 0 ? -d : d) * 3 - fire_rand(8);
+        g_heat[FIRE_H - 1][x] = (unsigned char)(base < 0 ? 0 : base);
+    }
+    for (y = 0; y < FIRE_H - 1; y++)
+        for (x = 0; x < FIRE_W; x++) {
+            int r = fire_rand(4), src = g_heat[y + 1][x], to = x - (r & 1) + (r >> 1), h = src - (r & 1) - 1 - fire_rand(4);
+            if (to < 0) to = 0;
+            if (to >= FIRE_W) to = FIRE_W - 1;
+            g_heat[y][to] = (unsigned char)(h < 0 ? 0 : h);
+        }
+    for (i = 0; i < NEMBERS; i++) {
+        Ember *e = &g_ember[i];
+        if (e->life <= 0) {
+            if (fire_rand(5)) continue;
+            e->x = (float)(FIRE_X + 3 + fire_rand(FIRE_W - 6)); e->y = (float)(FIRE_BASE - 8 - fire_rand(4));
+            e->vx = (float)(fire_rand(5) - 2) / 8.0f; e->life = 12 + fire_rand(10);
+            continue;
+        }
+        e->y -= 0.7f; e->x += e->vx + (float)((frame + (unsigned)i) % 4 == 0 ? (fire_rand(3) - 1) : 0) * 0.5f; e->life--;
+    }
+}
+
+static void draw_campfire(unsigned frame)
+{
+    static const signed char WISP[12] = { 0, 1, 1, 2, 1, 1, 0, -1, -1, -2, -1, -1 };
+    int x, y, i, flick = 200 + fire_rand(56);
+    static const signed char STAR[14][2] = { {1,5},{4,9},{7,6},{10,11},{13,5},{16,8},{2,13},{24,13},{9,15},{18,12},{5,17},{22,16},{15,14},{11,7} };
+    const int cx = FIRE_X + FIRE_W / 2, cy = FIRE_BASE;
+    gfx_clear(BLACK);
+    for (y = 4; y < 34; y++)                           /* sky, warmed near the fire; then the ground */
+        for (x = 0; x < 26; x++) {
+            int dx = x - cx, dy = (y - cy) * 2, d2 = dx * dx + dy * dy;
+            Color c = y < 30 ? pal_mix(TC(6, 8, 28), TC(26, 16, 22), (y - 4) * 256 / 26) : pal_mix(TC(34, 22, 14), TC(18, 12, 8), (y - 30) * 256 / 4);
+            int glow = d2 < 260 ? (260 - d2) * flick / 260 : 0;
+            gfx_plot(x, y, pal_mix(c, TC(255, 120, 35), glow * (y < 30 ? 60 : 110) / 256));
+        }
+    for (i = 0; i < 14; i++)                           /* stars */
+        gfx_plot(STAR[i][0], STAR[i][1], pal_mix(TC(30, 32, 60), TC(220, 225, 255), pal_wave(frame + (unsigned)i * 5, 18)));
+    gfx_plot(21, 5, TC(30, 32, 62)); gfx_plot(19, 7, TC(30, 32, 62)); gfx_plot(23, 7, TC(30, 32, 62)); gfx_plot(21, 9, TC(26, 28, 56));
+    gfx_rect(20, 6, 3, 3, TC(235, 230, 205));          /* the moon, with a soft halo */
+    gfx_plot(20, 6, TC(150, 148, 140)); gfx_plot(21, 8, TC(205, 200, 180));
+    for (i = 0; i < 3; i++) {                          /* smoke, drifting */
+        int k;
+        for (k = 0; k < 9; k++) {
+            int sy = FIRE_BASE - FIRE_H - k - i * 3, sx = cx + WISP[(frame / 2 + (unsigned)k + (unsigned)i * 4) % 12];
+            if (sy < 4) break;
+            gfx_plot(sx, sy, pal_mix(gfx_get(sx, sy), TC(110, 105, 115), 80 - k * 8));
+        }
+    }
+    for (y = 0; y < FIRE_H; y++)                       /* the flames */
+        for (x = 0; x < FIRE_W; x++) {
+            int h = g_heat[y][x], py = FIRE_BASE - (FIRE_H - 1) + y;
+            if (h > 4) gfx_plot(FIRE_X + x, py, h < 10 ? pal_mix(gfx_get(FIRE_X + x, py), fire_color(h), (h - 4) * 40) : fire_color(h));
+        }
+    {                                                  /* crossed logs, bark and cut ends; coals between */
+        static const int L[2][4] = { { 6, 31, 20, 28 }, { 6, 28, 20, 31 } };
+        for (x = 9; x <= 17; x++) gfx_plot(x, 29 + (x & 1), pal_mix(TC(255, 80, 10), TC(255, 200, 60), flick - 150));
+        for (i = 0; i < 2; i++) {
+            gfx_line(L[i][0], L[i][1], L[i][2], L[i][3], TC(96, 56, 27));
+            gfx_line(L[i][0], L[i][1] + 1, L[i][2], L[i][3] + 1, TC(56, 32, 15));
+            gfx_plot(L[i][0], L[i][1], TC(196, 146, 88)); gfx_plot(L[i][2], L[i][3], TC(196, 146, 88));
+        }
+    }
+    {                                                  /* the ring of stones, lit on the fire's side */
+        static const int SX[6] = { 1, 3, 5, 21, 23, 25 };
+        for (i = 0; i < 6; i++) {
+            Color st = TC(84, 80, 86);
+            gfx_rect(SX[i], 31, 2, 2, pal_mix(st, TC(255, 150, 70), flick / 6));
+            gfx_plot(SX[i] + (SX[i] < cx), 31, pal_mix(TC(120, 114, 116), TC(255, 190, 110), flick / 3));
+        }
+    }
+    for (i = 0; i < NEMBERS; i++)                      /* embers */
+        if (g_ember[i].life > 0 && g_ember[i].y >= 4)
+            gfx_plot((int)g_ember[i].x, (int)g_ember[i].y, pal_mix(TC(120, 30, 10), TC(255, 210, 90), g_ember[i].life * 12));
+}
+
 static void camp(Player *p)
 {
     unsigned frame = 0;
@@ -154,16 +275,7 @@ static void camp(Player *p)
         snprintf(t, sizeof t, "%ld shards", p->shards);
         ui_header("Camp", t, LCYAN);
         /* the campfire */
-        gfx_clear(BLACK);
-        gfx_hline(30, 4, 22, BROWN);
-        gfx_line(8, 29, 18, 27, BROWN); gfx_line(8, 27, 18, 29, BROWN);
-        for (i = 0; i < 9; i++) {
-            int h = 4 + (int)((frame * 7 + (unsigned)i * 13) % 6), fx = 9 + i;
-            gfx_line(fx, 27, fx + ((frame + (unsigned)i) % 3 == 0 ? 1 : 0), 27 - h + (i % 4 == 0 ? 2 : 0), i % 3 ? LRED : YELLOW);
-            gfx_plot(fx, 26 - h + 3, YELLOW);
-        }
-        gfx_plot(13, 18 - (int)(frame % 5), (frame / 2) % 2 ? YELLOW : DGRAY);
-        for (i = 0; i < 25; i++) gfx_plot((i * 13) % 26, 6 + (i * 7) % 14, (i + (int)frame / 4) % 7 ? DGRAY : WHITE);
+        draw_campfire(frame);
         gfx_resolve_rect(0, 4, 26, 30, 1, 3);
         scr_put(3, 19, "Rest a while.", ATTR(GRAY, BLACK));
         scr_put(3, 20, "Spend the shards", ATTR(DGRAY, BLACK));
@@ -186,11 +298,15 @@ static void camp(Player *p)
         snprintf(t, sizeof t, "Health %d   Ruby power %d   Spells known %d of %d", player_max_hp(p), player_ruby_power(p), player_spells(p), NSPELLS);
         scr_put(30, 21, t, ATTR(GRAY, BLACK));
         ui_ticker(23);
-        ui_footer("~1-~4 or click: buy   ~Up/~Down choose  ~Enter buy   ~Q back to the map");
+        ui_footer("~1 ~2 ~3 ~4 buy   ~Up/~Down choose   ~Enter buy   ~Q back to the map");
         scr_flush();
-        k = term_key(ui_tick_left(&anim, 150));
+        k = term_key(ui_tick_left(&anim, 90));
         fx_poll();
-        frame += (unsigned)ui_ticks(&anim, 150);
+        {
+            int n = ui_ticks(&anim, 90);
+            frame += (unsigned)n;
+            while (n-- > 0) fire_step(frame);
+        }
         if (k == KEY_NONE) continue;
         if (k == KEY_HANGUP || k == 'q' || k == 'Q' || k == KEY_ESC) return;
         if (k == KEY_MOUSE) {
@@ -227,6 +343,12 @@ static void restore_scene(Player *p, int region)
     for (i = 0; i < 36; i++) {
         scr_clear(ATTR(GRAY, BLACK));
         ui_header("Color restored", NULL, REGIONS[region].bright);
+        if (term_24bit()) {                  /* the color floods back */
+            g_bloom_region = region;
+            g_bloom_sat = i < 12 ? GHOST_SAT : GHOST_SAT + (i - 12) * 18 > 256 ? 256 : GHOST_SAT + (i - 12) * 18;
+            draw_map(p, (unsigned)i, 1);
+            g_bloom_region = -1;
+        } else
         draw_map(i < 12 ? &before : p, (unsigned)i, 1);
         if (i >= 12) {
             snprintf(t, sizeof t, "  %s blooms with color again!  ", REGIONS[region].name);

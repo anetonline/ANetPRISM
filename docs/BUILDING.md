@@ -1,9 +1,11 @@
 # Building ANetPRISM
 
 ANetPRISM is C99 with CMake. OpenDoors is included under
-`third_party/OpenDoors` (with `patches/opendoors-telnet-cr.patch` already
-applied: it fixes a carriage return that OpenDoors held back over telnet,
-so Enter needed pressing twice).
+`third_party/OpenDoors`: an unmodified copy of github.com/RealDeuce/OpenDoors
+(6.4.0 and later), without its Go, Rust and Python bindings. Earlier
+versions of this door patched OpenDoors' telnet input, which held back a
+carriage return so Enter needed pressing twice; OpenDoors now returns it at
+once, so the patch is gone.
 
 ## On Linux, FreeBSD or macOS, for itself
 
@@ -40,7 +42,7 @@ The FreeBSD and macOS programs are built and tested by the GitHub workflow
 
 List the four programs built here in `util/release-binaries.sha256`. Then
 
-    util/make_release.sh 1.0.10
+    util/make_release.sh 1.1.0
 
 packages one archive per platform, plus the source, into `releases/`.
 
@@ -55,6 +57,8 @@ normal build needs no Python:
 
 - `src/music_data.c` - the three MIDI pieces, from `tools/make_music.py`
   (`--mid DIR` also writes the .mid files to listen to).
+- `src/gems_data.c` - the PRISM HD gem sprite sheet and mask, from
+  `tools/make_gems.py` (needs Pillow; `--png FILE` writes a preview).
 - `src/portraits.c`, `src/portraits.h` - the enemy portraits, from
   `tools/make_portraits.py` (`--png FILE` writes a preview sheet; needs
   Pillow).

@@ -4,7 +4,7 @@
 # directory is missing is skipped.  Usage: util/make_release.sh [version]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VER="${1:-1.0.10}"
+VER="${1:-1.1.0}"
 NAME="anetprism_v$VER"
 REL="releases/$NAME"
 if [ -e "$REL" ]; then echo "Refusing to overwrite existing release directory: $REL" >&2; exit 1; fi
@@ -20,9 +20,9 @@ write_diz() {
         printf '%s\n' \
             "The Hueless King stole the world's color:" \
             "match gems to win it back. 11 battles, the" \
-            "Daily Prism, the endless Gauntlet. SyncTERM" \
-            "mouse, sound + MIDI music. A-Net lobby chat" \
-            "and InterBBS scores. OpenDoors door." \
+            "Daily Prism, the endless Gauntlet. 16/256/" \
+            "24-bit color, SyncTERM HD pixel gems, mouse," \
+            "sound + MIDI. A-Net lobby + InterBBS scores." \
             "by StingRay - A-Net Online BBS"
     } | sed 's/$/\r/' > "$out"
     awk 'length($0) > 46 { bad = 1 } END { exit bad || NR > 10 }' "$out" || { echo "$out: too long for a DIZ"; exit 1; }

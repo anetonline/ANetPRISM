@@ -1,9 +1,9 @@
-ANETPRISM v1.0.10 - match-3 duel RPG door
+ANETPRISM v1.1.0 - match-3 duel RPG door
 FOR: source code (C99 + CMake), any OS
-Builds Linux, Pi and Windows doors
+Builds Linux, Pi, Windows, FreeBSD, macOS
 The Hueless King stole the world's color:
 match gems to win it back. 11 battles, the
-Daily Prism, the endless Gauntlet. SyncTERM
-mouse, sound + MIDI music. A-Net lobby chat
-and InterBBS scores. OpenDoors door.
+Daily Prism, the endless Gauntlet. 16/256/
+24-bit color, SyncTERM HD pixel gems, mouse,
+sound + MIDI. A-Net lobby + InterBBS scores.
 by StingRay - A-Net Online BBS

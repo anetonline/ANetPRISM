@@ -1,6 +1,6 @@
-# InterBBS compatibility: v1.0.7 to v1.0.10
+# InterBBS compatibility: v1.0.7 to v1.1.0
 
-Separate BBS installations can upgrade independently. v1.0.7 to v1.0.10 retain
+Separate BBS installations can upgrade independently. v1.0.7 to v1.1.0 retain
 the same InterBBS wire protocol, enrollment identity and configuration. Sharing
 one local data directory between different versions is unsupported: stop all
 nodes and sync workers of that installation for its upgrade or rollback.
@@ -10,7 +10,7 @@ nodes and sync workers of that installation for its upgrade or rollback.
 On Linux x86-64, CTest `mixed_interbbs` passed. The test builds the **complete,
 unmodified v1.0.7 application from commit 489bbc0**, and the complete current
 application. The results below were first recorded with v1.0.8; the same test
-passes with v1.0.9 and v1.0.10, which send exactly what v1.0.8 sends. The archived original CMakeLists.txt and src/ bytes are retained
+passes with v1.0.9, v1.0.10 and v1.1.0, which send exactly what v1.0.8 sends. The archived original CMakeLists.txt and src/ bytes are retained
 in tests/legacy-v107/full; full-source-sha256.json records their provenance.
 They were compared byte for byte with `git show 489bbc0:<path>`. Unchanged
 OpenDoors sources are copied into the isolated baseline build directory.
@@ -93,8 +93,35 @@ Available Git history has one introduction of this protocol (8a48f30). No distin
 earlier-version executable/protocol release was available for additional native
 interoperability qualification; compatibility with untested historical releases
 is not claimed. How the hub dates a Daily score that is uploaded late was not
-tested; v1.0.8 to v1.0.10 do not change what is sent.
+tested; v1.0.8 to v1.1.0 do not change what is sent.
 
 Conclusion: mixed v1.0.7 and later clients interoperate in the isolated mock-hub
 test, subject to the hub limitation above. Each installation must still be fully
 stopped for its own upgrade.
+
+## Daily boards per day (1.1.0)
+
+The hub keeps one `daily` row per BBS and player, holding the best score of
+any day (`score=MAX(score, new)`), so `mode=daily` was never "today's"
+board even though the Hall of Fame called it that. Nothing the door sends
+changes. After the three usual boards, `--sync` also asks for
+
+    GET /v1/leaderboard?game=anetprism&mode=daily&day=YYYYMMDD    (today, UTC)
+
+and caches the reply as `data/interbbs-daily-today.tsv` (first line
+`#day<TAB>YYYYMMDD`) **only if the reply echoes that `day`**. A hub without
+per-day boards ignores `&day=` and sends the all-time board; the door then
+removes any per-day cache and titles the tab "Best Daily Prism" instead.
+Older doors never ask for `&day=` and keep reading `interbbs-daily.tsv`,
+which is unchanged.
+
+`tools/hub/scorehub-daily-boards.patch` adds per-day boards to the hub
+(made against Score Hub 2.0.0, `/opt/anet-scorehub/scorehub.py`; games set
+to `"order": "asc"` keep their lowest daily score, as on their other boards).
+It adds
+a `daily_scores` table keyed by UTC day, fills it from accepted `daily`
+events using the event's `timestamp` (which the hub already requires to be
+within 300 seconds of its clock), and answers `&day=` from it. Days before
+the patch can't be rebuilt: the hub only kept each player's best. A score
+uploaded late (the hub was unreachable past midnight UTC) counts on the day
+it arrives.

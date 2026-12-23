@@ -156,7 +156,7 @@ static void redraw(void *ctx)
     scr_printf(2, 21, ATTR(GRAY, BLACK), "%.49s", b->log[0]);       /* the panel starts at column 52 */
     scr_printf(2, 22, ATTR(WHITE, BLACK), "%.49s", b->log[1]);
     ui_ticker(23);
-    ui_footer("~1-~5 spells  ~P burst  ~H hint  ~C chat  ~? help  ~Q quit   mouse: click two gems");
+    ui_footer("~1-~5 spells  ~P burst  ~H hint  ~C chat  ~V colors  ~? help  ~Q quit");
     ui_button(2, 24, 0, -1);
     ui_pops_draw();
     scr_flush();
@@ -310,6 +310,8 @@ static void show_help(Battle *b)
         "(3x3). 5 in a line: a Prism - swap it to clear one color.",
         "Gloom stones break when a gem beside them clears. Frozen gems",
         "can't be moved, but still match. Cascades multiply everything.",
+        "",
+        "V cycles 16 / 256 / 24-bit / HD color at any time.",
     };
     (void)b;
     ui_dialog("How to fight", L, (int)(sizeof L / sizeof L[0]), LCYAN, 0, -1);
@@ -399,6 +401,7 @@ int battle_run(Player *p, BattleSetup *bs)
             else if (c == 'H') { if (board_find_move(&b->pl.b, &b->pl.h1x, &b->pl.h1y, &b->pl.h2x, &b->pl.h2y)) b->pl.hint = 1; }
             else if (c == '?' || c == KEY_F1) show_help(b);
             else if (c == 'C') { lobby_run(); scr_invalidate(); }
+            else if (c == 'V') ui_color_toggle();
             else if (c == 'Q' || c == KEY_ESC) {
                 if (ui_confirm(bs->mode == BT_GAUNTLET ? "End this Gauntlet run here?" : "Flee this battle? (It counts as a loss.)")) { b->over = 2; break; }
                 scr_invalidate();
