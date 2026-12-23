@@ -7,7 +7,7 @@ import concurrent.futures, hashlib, hmac, http.server, json, os, pathlib, subpro
 exe=str(pathlib.Path(sys.argv[1]).resolve()); checks=0
 class Hub(http.server.BaseHTTPRequestHandler):
     arrived=threading.Event()
-    calls=[]; status=200; reason='invalid_score'; dedup=set(); delay=0; board=False; rows=None
+    calls=[]; status=200; reason='invalid_score'; dedup=set(); delay=0; board=False; rows=None; days=False; gets=[]
     def log_message(self,*a): pass
     def do_POST(self):
         body=self.rfile.read(int(self.headers['Content-Length'])); obj=json.loads(body)
@@ -20,8 +20,10 @@ class Hub(http.server.BaseHTTPRequestHandler):
         self.arrived.set();time.sleep(self.delay)
         self.send_response(200 if self.board else 404);self.end_headers()
         if self.board:
-            mode=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)['mode'][0]
-            reply=json.dumps({'game':'anetprism','mode':mode,'scores':[{'bbs':'Test','player':'Cache','score':123}]})
+            q=urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query);mode=q['mode'][0];self.gets.append(q)
+            obj={'game':'anetprism','mode':mode,'scores':[{'bbs':'Test','player':'Cache','score':123}]}
+            if self.days and 'day' in q:obj={'game':'anetprism','mode':mode,'day':q['day'][0],'scores':[{'bbs':'Test','player':'Today','score':45}]}
+            reply=json.dumps(obj)
             if self.rows is not None: reply='{"game":"anetprism","mode":"'+mode+'","scores":['+self.rows+']}'
             self.wfile.write((reply if self.board=='valid' else reply[:-2]).encode())
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Hub); threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -117,6 +119,20 @@ try:
         assert run(r,'--interbbs-test').returncode==0
         cache=r/'data/interbbs-story.tsv';before=cache.read_bytes();assert before==b'Test\tCache\t123\n'
         Hub.board='truncated';assert run(r,'--interbbs-test').returncode!=0 and cache.read_bytes()==before;checks+=1
+    # Daily per day: an old hub ignores &day= (no per-day cache, the all-time
+    # board stays as it was); a hub that echoes the day gets its own cache.
+    with tempfile.TemporaryDirectory(prefix='apr-daily-day-') as td:
+        r=pathlib.Path(td);setup(r,b'');Hub.board='valid';Hub.rows=None;Hub.days=False;Hub.gets.clear()
+        today=time.strftime('%Y%m%d',time.gmtime())
+        assert run(r,'--interbbs-test').returncode==0
+        assert any(g.get('day')==[today] and g['mode']==['daily'] for g in Hub.gets),Hub.gets
+        assert not (r/'data/interbbs-daily-today.tsv').exists()
+        assert (r/'data/interbbs-daily.tsv').read_bytes()==b'Test\tCache\t123\n'
+        Hub.days=True;assert run(r,'--interbbs-test').returncode==0
+        assert (r/'data/interbbs-daily-today.tsv').read_bytes()==f'#day\t{today}\nTest\tToday\t45\n'.encode()
+        assert (r/'data/interbbs-daily.tsv').read_bytes()==b'Test\tCache\t123\n'
+        Hub.days=False;assert run(r,'--interbbs-test').returncode==0
+        assert not (r/'data/interbbs-daily-today.tsv').exists();checks+=1
         Hub.board='valid';Hub.delay=2 if os.environ.get('APR_DRIVER_PREFIX') else .3;Hub.arrived.clear()
         p=subprocess.Popen([exe,'--interbbs-test'],cwd=r,stdout=subprocess.PIPE)
         assert Hub.arrived.wait(10);assert run(r,'--interbbs-test').returncode!=0;p.wait(timeout=15);assert p.returncode==0;checks+=1

@@ -1,0 +1,36 @@
+--- a/scorehub.py
++++ b/scorehub.py
+@@ -25,6 +25,9 @@
+     db=sqlite3.connect(cfg.get('database','scores.sqlite'),check_same_thread=False,timeout=15)
+     db.execute('PRAGMA journal_mode=WAL')
+     db.execute('CREATE TABLE IF NOT EXISTS scores (game TEXT,bbs TEXT,player TEXT,mode TEXT,score INTEGER,submitted INTEGER,PRIMARY KEY(game,bbs,player,mode))')
++    # Daily boards per UTC day, beside the all-time best in scores. GET
++    # /v1/leaderboard?mode=daily&day=YYYYMMDD reads this and echoes "day".
++    db.execute('CREATE TABLE IF NOT EXISTS daily_scores (game TEXT,bbs TEXT,player TEXT,day INTEGER,score INTEGER,submitted INTEGER,PRIMARY KEY(game,bbs,player,day))')
+     db.execute('CREATE TABLE IF NOT EXISTS events (game TEXT,bbs TEXT,event_id TEXT,received INTEGER,PRIMARY KEY(game,bbs,event_id))')
+     db.commit()
+     lock=Lock()
+@@ -139,6 +142,12 @@
+             q=urllib.parse.parse_qs(parsed.query);game=q.get('game',[''])[0];mode=q.get('mode',['story'])[0]
+             if not mode_allowed(game,mode):return self.respond(400,{'error':'invalid mode'})
+             if not game_allowed(game) or not (game in active_games or game in cfg.get('games',{})):return self.respond(404,{'error':'not shared'})
++            day=q.get('day',[''])[0]
++            if mode=='daily' and day:
++                if not re.fullmatch(r'[0-9]{8}',day):return self.respond(400,{'error':'invalid day'})
++                with lock:
++                    rows=db.execute('SELECT bbs,player,score,submitted FROM daily_scores WHERE game=? AND day=? ORDER BY score '+('ASC' if lower_first(game) else 'DESC')+',player,bbs LIMIT 20',(game,int(day))).fetchall()
++                return self.respond(200,{'game':game,'mode':mode,'day':day,'scores':[dict(bbs=a,player=b,score=c,submitted=d) for a,b,c,d in rows]})
+             with lock:
+                 rows=db.execute('SELECT bbs,player,score,submitted FROM scores WHERE game=? AND mode=? ORDER BY score '+('ASC' if lower_first(game) else 'DESC')+',player,bbs LIMIT 20',(game,mode)).fetchall()
+             return self.respond(200,{'game':game,'mode':mode,'scores':[dict(bbs=a,player=b,score=c,submitted=d) for a,b,c,d in rows]})
+@@ -267,6 +276,10 @@
+                     inserted=db.execute('INSERT OR IGNORE INTO events VALUES(?,?,?,?)',(game,bbs,event,int(time.time()))).rowcount
+                     if inserted:
+                         db.execute('INSERT INTO scores VALUES(?,?,?,?,?,?) ON CONFLICT(game,bbs,player,mode) DO UPDATE SET score='+best+'(score,excluded.score),submitted=excluded.submitted',(game,bbs,player,mode,score,int(time.time())))
++                        if mode=='daily':
++                            # the UTC day the door sent it (its timestamp is within 300 s of now)
++                            day=int(time.strftime('%Y%m%d',time.gmtime(stamp)))
++                            db.execute('INSERT INTO daily_scores VALUES(?,?,?,?,?,?) ON CONFLICT(game,bbs,player,day) DO UPDATE SET score='+best+'(score,excluded.score),submitted=excluded.submitted',(game,bbs,player,day,score,int(time.time())))
+                     db.commit()
+                     active_games.add(game)
+                 except Exception:

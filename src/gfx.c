@@ -4,38 +4,42 @@
 #include <string.h>
 #include <stdlib.h>
 
-uint8_t g_px[PX_H][PX_W];
+Color g_px[PX_H][PX_W];
 static int g_ice_px = 0;
 
-void gfx_clear(uint8_t c) { memset(g_px, c, sizeof g_px); }
+void gfx_clear(Color c)
+{
+    int x, y;
+    for (y = 0; y < PX_H; y++) for (x = 0; x < PX_W; x++) g_px[y][x] = c;
+}
 
-void gfx_plot(int x, int y, uint8_t c)
+void gfx_plot(int x, int y, Color c)
 {
     if (x >= 0 && x < PX_W && y >= 0 && y < PX_H && c != PX_NONE) g_px[y][x] = c;
 }
 
-uint8_t gfx_get(int x, int y)
+Color gfx_get(int x, int y)
 {
     if (x >= 0 && x < PX_W && y >= 0 && y < PX_H) return g_px[y][x];
     return 0;
 }
 
-void gfx_hline(int y, int x0, int x1, uint8_t c)
+void gfx_hline(int y, int x0, int x1, Color c)
 {
     if (y < 0 || y >= PX_H) return;
     if (x0 < 0) x0 = 0;
     if (x1 >= PX_W) x1 = PX_W - 1;
     if (x0 > x1) return;
-    memset(&g_px[y][x0], c, (size_t)(x1 - x0 + 1));
+    for (; x0 <= x1; x0++) g_px[y][x0] = c;
 }
 
-void gfx_rect(int x, int y, int w, int h, uint8_t c)
+void gfx_rect(int x, int y, int w, int h, Color c)
 {
     int j;
     for (j = 0; j < h; j++) gfx_hline(y + j, x, x + w - 1, c);
 }
 
-void gfx_line(int x0, int y0, int x1, int y1, uint8_t c)
+void gfx_line(int x0, int y0, int x1, int y1, Color c)
 {
     int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1, err = dx + dy;
     for (;;) {
@@ -49,7 +53,7 @@ void gfx_line(int x0, int y0, int x1, int y1, uint8_t c)
 }
 
 /* filled triangle: scanlines between the edges */
-void gfx_tri(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t c)
+void gfx_tri(int x0, int y0, int x1, int y1, int x2, int y2, Color c)
 {
     int y, t;
 #define SWAP(a, b) (t = (a), (a) = (b), (b) = t)
@@ -75,7 +79,15 @@ void gfx_tri(int x0, int y0, int x1, int y1, int x2, int y2, uint8_t c)
  * the cell, so an edge moves half a pixel rather than a new color appearing. */
 static void resolve_cell(int x, int r, int col, int row)
 {
-    uint8_t t = g_px[r * 2][x], b = g_px[r * 2 + 1][x];
+    Color tc = g_px[r * 2][x], bc = g_px[r * 2 + 1][x];
+    uint8_t t, b;
+    if (term_256()) {                          /* any color in either half (term.c fits it to the depth) */
+        if (term_x256_of(tc) == term_x256_of(bc) && !term_24bit()) tc = bc;
+        if (tc == bc) scr_putc2(col, row, ' ', GRAY, tc);
+        else scr_putc2(col, row, 0xDF, tc, bc);
+        return;
+    }
+    t = term_dos_of(term_x256_of(tc)); b = term_dos_of(term_x256_of(bc));   /* the nearest DOS colors */
     if (t == b) {
         if (t < 8 || g_ice_px) scr_putc(col, row, ' ', ATTR(GRAY, t));
         else scr_putc(col, row, 0xDB, ATTR(t, BLACK));
@@ -84,8 +96,8 @@ static void resolve_cell(int x, int r, int col, int row)
     } else if (t < 8) {
         scr_putc(col, row, 0xDC, ATTR(b, t));
     } else {
-        uint8_t above = r > 0 ? g_px[r * 2 - 1][x] : t;
-        uint8_t below = r * 2 + 2 < PX_H ? g_px[r * 2 + 2][x] : b;
+        uint8_t above = r > 0 ? term_dos_of(term_x256_of(g_px[r * 2 - 1][x])) : t;
+        uint8_t below = r * 2 + 2 < PX_H ? term_dos_of(term_x256_of(g_px[r * 2 + 2][x])) : b;
         uint8_t keep = (t != above && b == below) ? t : (b != below && t == above) ? b : t;
         scr_putc(col, row, 0xDB, ATTR(keep, BLACK));
     }
@@ -134,7 +146,7 @@ void gfx_sprite(const Sprite *s, int x, int y, int flip)
     }
 }
 
-void gfx_sprite_tint(const Sprite *s, int x, int y, uint8_t c)
+void gfx_sprite_tint(const Sprite *s, int x, int y, Color c)
 {
     int i, j;
     for (j = 0; j < s->h; j++)
@@ -199,7 +211,7 @@ int gfx_text_w(const char *s, int sx)
     return n ? n * 6 * sx - sx : 0;
 }
 
-static int text_draw(int x, int y, const char *s, int sx, int sy, uint8_t c, const uint8_t *grad, uint8_t shadow)
+static int text_draw(int x, int y, const char *s, int sx, int sy, Color c, const Color *grad, Color shadow)
 {
     int pass;
     for (pass = shadow == PX_NONE ? 1 : 0; pass < 2; pass++) {
@@ -213,7 +225,7 @@ static int text_draw(int x, int y, const char *s, int sx, int sy, uint8_t c, con
                     if (g[r] & (0x10 >> b))
                         for (j = 0; j < sy; j++)
                             for (i = 0; i < sx; i++) {
-                                uint8_t col = !pass ? shadow : grad ? grad[r * sy + j] : c;
+                                Color col = !pass ? shadow : grad ? grad[r * sy + j] : c;
                                 /* the shadow sits straight below: a diagonal one welds letters */
                                 gfx_plot(cx + b * sx + i, y + r * sy + j + (pass ? 0 : 1), col);
                             }
@@ -222,12 +234,12 @@ static int text_draw(int x, int y, const char *s, int sx, int sy, uint8_t c, con
     return gfx_text_w(s, sx);
 }
 
-int gfx_text(int x, int y, const char *s, int sx, int sy, uint8_t c, uint8_t shadow)
+int gfx_text(int x, int y, const char *s, int sx, int sy, Color c, Color shadow)
 {
     return text_draw(x, y, s, sx, sy, c, NULL, shadow);
 }
 
-int gfx_text_grad(int x, int y, const char *s, int sx, int sy, const uint8_t *grad, uint8_t shadow)
+int gfx_text_grad(int x, int y, const char *s, int sx, int sy, const Color *grad, Color shadow)
 {
     return text_draw(x, y, s, sx, sy, 0, grad, shadow);
 }

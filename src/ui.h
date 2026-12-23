@@ -10,6 +10,11 @@ void ui_footer(const char *keys);
 void ui_bar(int x, int y, int w, long val, long max, uint8_t full, uint8_t empty);
 void ui_ticker(int y);                  /* newest lobby line, if chat is on */
 void ui_ticker_enable(const int *flag); /* the player's setting */
+/* 256 colors: the player's setting (fx.h COLOR_*), applied now.  The V key
+ * in every mode calls ui_color_toggle(), which flips 16 / 256 colors. */
+void ui_color_enable(int *pref);
+void ui_color_toggle(void);
+const char *ui_color_name(int pref);     /* "Auto (256)", "16 colors", ... */
 
 /* floating text (damage numbers...) */
 void ui_pop(int x, int y, uint8_t attr, const char *fmt, ...);

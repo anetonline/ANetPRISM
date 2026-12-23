@@ -88,7 +88,7 @@ static void redraw(void *ctx)
     }
     scr_printf(2, 21, ATTR(WHITE, BLACK), "%.49s", d->log);
     ui_ticker(23);
-    ui_footer("~H hint  ~C chat  ~? help  ~Q give up   mouse: click two gems, or drag");
+    ui_footer("~H hint  ~C chat  ~V colors  ~? help  ~Q give up   mouse: click two gems, or drag");
     ui_pops_draw();
     if (d->burst) d->burst--;
     scr_flush();
@@ -257,6 +257,7 @@ void daily_run(Player *p)
 #endif
             if (c == 'H') { if (board_find_move(&d->pl.b, &d->pl.h1x, &d->pl.h1y, &d->pl.h2x, &d->pl.h2y)) d->pl.hint = 1; }
             else if (c == 'C') { lobby_run(); }
+            else if (c == 'V') ui_color_toggle();
             else if (c == '?' || c == KEY_F1) {
                 static const char *L[] = {
                     "Swap neighbouring gems to make lines of 3 or more.",
@@ -264,8 +265,9 @@ void daily_run(Player *p)
                     "4 in a line makes a Flare, an L or T a Nova, 5 a Prism.",
                     "Cascades multiply: x1.5, x2, x2.5 ...",
                     "You have 30 moves. A swap that doesn't match is free.",
+                    "V cycles 16 / 256 / 24-bit / HD color at any time.",
                 };
-                ui_dialog("Daily Prism", L, 5, YELLOW, 0, -1);
+                ui_dialog("Daily Prism", L, 6, YELLOW, 0, -1);
             } else if (c == 'Q' || c == KEY_ESC) {
                 if (ui_confirm(d->practice ? "Stop practicing?" : "End today's scored run now? (Your score so far counts.)")) { results(d, 0); return; }
             }

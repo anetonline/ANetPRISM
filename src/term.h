@@ -18,6 +18,47 @@ enum { BLACK, BLUE, GREEN, CYAN, RED, MAGENTA, BROWN, GRAY,
        DGRAY, LBLUE, LGREEN, LCYAN, LRED, LMAGENTA, YELLOW, WHITE };
 #define ATTR(fg, bg) ((uint8_t)((fg) | ((bg) << 4)))
 
+/* 256-color mode.  An extended color is 0-15 (the DOS colors above) or
+ * 16-254 (the xterm 256-color cube and gray ramp; 255 is left out so it can
+ * stay "transparent" in the pixel layer).  Cells and pixels may always hold
+ * extended colors: with 256-color output off they are shown as the nearest
+ * DOS color, so a screen drawn for 256 colors still reads on any terminal. */
+#define XC(r, g, b) ((uint8_t)(16 + 36 * (r) + 6 * (g) + (b)))   /* r, g, b: 0-5 */
+#define XGRAY(n)    ((uint8_t)(232 + (n)))                       /* n: 0 (near black) - 22 */
+
+/* 24-bit color.  A Color is an extended color (0-255, above) or, with bit
+ * 24 set, an RGB one.  Shown as the nearest xterm color in 256-color mode,
+ * and the nearest DOS color in 16. */
+typedef uint32_t Color;
+#define TC(r, g, b) ((Color)(0x1000000u | ((uint32_t)((r) & 255) << 16) | ((uint32_t)((g) & 255) << 8) | (uint32_t)((b) & 255)))
+#define TC_IS(c)    (((c) & 0x1000000u) != 0)
+#define TC_R(c)     ((int)(((c) >> 16) & 255))
+#define TC_G(c)     ((int)(((c) >> 8) & 255))
+#define TC_B(c)     ((int)((c) & 255))
+
+enum { DEPTH_16 = 16, DEPTH_256 = 256, DEPTH_24BIT = 24 };
+void     term_set_depth(int depth);      /* DEPTH_*: what SGR the terminal gets */
+int      term_depth(void);
+int      term_256(void);                 /* 256 colors or more */
+int      term_24bit(void);               /* 24-bit color */
+uint8_t  term_dos_of(uint8_t xc);        /* the nearest DOS color */
+uint8_t  term_x256_of(Color c);          /* the nearest extended color */
+void     term_rgb_of(Color c, int rgb[3]);   /* any color as RGB */
+void     scr_putc2(int x, int y, unsigned char c, Color fg, Color bg);   /* extended / RGB colors */
+void     scr_put2(int x, int y, const char *s, Color fg, Color bg);
+void     scr_fill2(int x, int y, int w, int h, unsigned char c, Color fg, Color bg);
+
+/* Pixel sprites (SyncTERM PRISM HD): rectangles pasted from the image in
+ * SyncTERM's buffer 1 through its mask buffer, over the text.  Register
+ * them while drawing a frame (scr_clear() starts a new list); scr_flush()
+ * pastes the new or disturbed ones after the text, and redraws the text
+ * where one has gone.  A cell that something else is drawn over after its
+ * sprite was registered (a dialog, a popup) is left to the text.  All in
+ * screen pixels; source and mask in the sheet's. */
+void     term_set_blit(int on, int cell_w, int cell_h);
+int      term_blit_on(void);
+void     scr_blit(int dx, int dy, int w, int h, int sx, int sy, int mx, int my);
+
 /* term_key() results.  Printable keys come back as typed (0x20-0x7E). */
 enum {
     KEY_NONE = 0,
@@ -46,6 +87,12 @@ typedef struct {
     int rev_major, rev_minor;
     int ctda;            /* CTerm feature list received */
     int pal, ice_ok, pixels, mouse_ok;
+    int ext_pal;         /* CTerm feature 6: the 256-color (extended) palette */
+    int da2, da2_kind, da2_ver;   /* answered Secondary DA (CSI > c): a modern terminal */
+    char ident[48];      /* SyncTERM:VER reply, or XTVERSION ("xterm(390)", "WezTerm ...") */
+    int cell_w, cell_h;  /* one character cell in pixels (CSI 16 t), 0 unknown */
+    char cache[256];     /* the last SyncTERM:C;L listing (names, one per line) */
+    int cache_replies;
     int midi;            /* 0 no / unknown, 1 yes */
     int audio_chan, audio_state, audio_events;   /* last channel report, and a count */
 } TermCaps;
@@ -75,6 +122,12 @@ void     term_ctl(const char *s);
 void     term_ctl_n(const char *s, size_t n);
 
 int      term_key(int wait_ms);          /* KEY_NONE on timeout */
+/* Click targets that stand for a key (the footer's "Q back"): a left click
+ * there comes back from term_key() as that key.  Cleared by scr_clear(). */
+void     term_hot_add(int x, int y, int w, int key);
+int      term_hot_at(int x, int y);       /* the key, or 0 */
+void     term_hot_clear_row(int y);
+int      term_hot_on_row(int y);          /* any targets on that row */
 void     term_flush_input(void);
 void     term_drain(int max_ms, int want_audio);   /* on exit: swallow late terminal reports */
 uint64_t term_now(void);                 /* milliseconds, monotonic */

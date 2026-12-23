@@ -55,6 +55,35 @@ static int    g_have_player = 0, g_locked = 0, g_term_up = 0;
  * drop-file path absolute so it still points at the right file. */
 static char g_abs_drop[1024];
 
+/* OpenDoors 6.4 also takes its drop file from DOORDROP_INI or BBSDEV_DRP.
+ * A relative path there means the BBS's folder too: make it absolute before
+ * the door moves. */
+static void absolute_env(const char *var)
+{
+    static char keep[2][1600];
+    static int used = 0;
+    const char *v = getenv(var);
+    char *slot;
+    if (!v || !*v || used >= 2) return;
+#ifdef _WIN32
+    {
+        char full[1024];
+        if (!_fullpath(full, v, sizeof full) || !strcmp(full, v)) return;
+        slot = keep[used++];
+        snprintf(slot, sizeof keep[0], "%s=%s", var, full);
+        _putenv(slot);
+    }
+#else
+    {
+        char cwd[512];
+        if (v[0] == '/' || !getcwd(cwd, sizeof cwd) || strlen(cwd) + strlen(v) + 2 >= 1024) return;
+        slot = keep[used++];
+        snprintf(slot, sizeof keep[0], "%s/%s", cwd, v);
+        setenv(var, slot, 1);
+    }
+#endif
+}
+
 static int exists(const char *p)
 {
 #ifdef _WIN32
@@ -87,6 +116,8 @@ static void go_home(int argc, char *argv[])
     if (!slash) return;
     if (exists(slash + 1)) return;          /* already in the executable's folder */
     slash[slash == exe ? 1 : 0] = 0;
+    absolute_env("DOORDROP_INI");
+    absolute_env("BBSDEV_DRP");
     for (i = 1; i < argc - 1; i++) {
         if (strcasecmp(argv[i], "-D") == 0 || strcasecmp(argv[i], "-DROPFILE") == 0) {
 #ifdef _WIN32
@@ -231,6 +262,7 @@ int main(int argc, char *argv[])
     g_fx.music = g_player.pref_music;
     fx_start();
     ui_ticker_enable(&g_player.pref_ticker);
+    ui_color_enable(&g_player.pref_color);
     player_save(&g_player);
     ibbs_spawn_sync();
     chat_start(g_player.name);

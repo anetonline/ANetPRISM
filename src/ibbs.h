@@ -18,6 +18,12 @@
 #define IBBS_STORY    "story"     /* career points (they only ever grow) */
 #define IBBS_DAILY    "daily"     /* best Daily Prism score */
 #define IBBS_GAUNTLET "gauntlet"  /* best Gauntlet run */
+/* The hub keeps each player's best "daily" score for ever.  A hub that also
+ * keeps it per UTC day answers ?mode=daily&day=yyyymmdd with that day's
+ * board and echoes "day"; the door caches that as this board.  Against an
+ * older hub there is no such board, and the Hall of Fame shows the daily
+ * board for what it is: everyone's best Daily Prism, of any day. */
+#define IBBS_DAILY_TODAY "daily-today"
 
 typedef struct { char bbs[33], player[33]; long score; } IbbsRow;
 typedef struct { char url[256], game[49], bbs[65], secret[160], chat_url[256]; } IbbsCfg;
@@ -26,6 +32,7 @@ int ibbs_queue_date(const char *player,long score,const char *board,long date);
 int  ibbs_enabled(void);                                    /* hub/sync.json present */
 int ibbs_queue(const char *player, long score, const char *board);
 int  ibbs_board(const char *board, IbbsRow *rows, int max, long *age_s);   /* cached copy */
+long ibbs_board_day(const char *board);                    /* yyyymmdd a per-day cache is for, 0 none */
 void ibbs_spawn_sync(void);                                 /* background, never blocks */
 void ibbs_nudge(void);                                      /* a sync soon after a new score (at most once a minute) */
 void ibbs_quiet(void);                                      /* the door: never print */

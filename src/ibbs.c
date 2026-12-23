@@ -20,7 +20,7 @@
 #endif
 #include "sha256.h"
 #include "game.h"
-#define APR_VERSION_W L"1.0.10"
+#define APR_VERSION_W L"1.1.0"
 #include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
@@ -416,8 +416,9 @@ int ibbs_board(const char *board, IbbsRow *rows, int max, long *age_s)
     if (!f) return 0;
     if (age_s && stat(path, &st) == 0) *age_s = (long)(time(NULL) - st.st_mtime);
     while (n < max && fgets(line, sizeof line, f)) {
-        char *a = strtok(line, "\t"), *b = strtok(NULL, "\t"), *c = strtok(NULL, "\r\n");
-        char *p;
+        char *a, *b, *c, *p;
+        if (line[0] == '#') continue;                   /* "#day" header of a per-day board */
+        a = strtok(line, "\t"); b = strtok(NULL, "\t"); c = strtok(NULL, "\r\n");
         if (!a || !b || !c) continue;
         snprintf(rows[n].bbs, sizeof rows[n].bbs, "%s", a);
         snprintf(rows[n].player, sizeof rows[n].player, "%s", b);
@@ -428,6 +429,18 @@ int ibbs_board(const char *board, IbbsRow *rows, int max, long *age_s)
     }
     fclose(f);
     return n;
+}
+
+long ibbs_board_day(const char *board)
+{
+    char path[64], line[64];
+    long day = 0;
+    FILE *f;
+    snprintf(path, sizeof path, "data/interbbs-%s.tsv", board);
+    if (!(f = fopen(path, "r"))) return 0;
+    if (fgets(line, sizeof line, f) && !strncmp(line, "#day\t", 5)) day = atol(line + 5);
+    fclose(f);
+    return day >= 19700101 && day <= 99991231 ? day : 0;
 }
 
 void ibbs_spawn_sync(void)
@@ -486,20 +499,38 @@ void ibbs_nudge(void)
 /* ------------------------------------------------------------------ */
 /*  Sync                                                               */
 /* ------------------------------------------------------------------ */
-static int fetch_board(const IbbsCfg *c, const char *mode)
+/* day: 0 for a board as it always was; yyyymmdd for that day's Daily
+ * board, which is cached (with a "#day" first line) only when the hub
+ * says it is that day's -- an older hub ignores &day= and sends the
+ * all-time board, which must not be shown as today's. */
+static int fetch_board_day(const IbbsCfg *c, const char *mode, long day)
 {
-    char url[400], *reply, *p, text[8192], gm[64], path[64];
+    char url[400], *reply, *p, text[8192], gm[64], path[64], dtext[16] = "";
     long st;
     size_t used = 0;
     int ok = 0, kept = 0, skipped = 0;
-    snprintf(url, sizeof url, "%s/v1/leaderboard?game=%s&mode=%s", c->url, c->game, mode);
+    if (day) snprintf(dtext, sizeof dtext, "%08ld", day);
+    snprintf(url, sizeof url, "%s/v1/leaderboard?game=%s&mode=%s%s%s", c->url, c->game, mode, day ? "&day=" : "", dtext);
     reply = ibbs_http(url, NULL, NULL, &st);
     if (!reply) return 0;
-    snprintf(path, sizeof path, "data/interbbs-%s.tsv", mode);
-    if (st == 404) { free(reply); return write_atomic(path, "", 0); }
+    snprintf(path, sizeof path, "data/interbbs-%s.tsv", day ? IBBS_DAILY_TODAY : mode);
+    if (day) snprintf(text, sizeof text, "#day\t%s\n", dtext);
+    else text[0] = 0;
+    used = strlen(text);
+    if (st == 404) { free(reply); return write_atomic(path, text, 0); }
     if (st != 200 || !ibbs_json_str(reply, "game", gm, sizeof gm) || strcmp(gm, c->game) ||
         !ibbs_json_str(reply, "mode", gm, sizeof gm) || strcmp(gm, mode) || !(p = strstr(reply, "\"scores\""))) { free(reply); return 0; }
-    text[0] = 0;
+    if (day) {
+        long long echoed = 0;
+        char ds[16];
+        int same = (ibbs_json_str(reply, "day", ds, sizeof ds) && atol(ds) == day) ||
+                   (ibbs_json_num(reply, "day", &echoed) && echoed == day);
+        if (!same) {                                    /* no per-day boards on this hub */
+            free(reply);
+            if (remove(path) && errno != ENOENT) return 0;
+            return 1;
+        }
+    }
     /* Walk the array value by value, honoring strings. A reply that is cut off or
      * isn't an array keeps the old cache; a row this version can't use (a missing
      * or odd field) is only left out, so it can't hide everyone else's scores. */
@@ -542,6 +573,14 @@ static int fetch_board(const IbbsCfg *c, const char *mode)
     ok = write_atomic(path, text, 0);
     free(reply);
     return ok;
+}
+static int fetch_board(const IbbsCfg *c, const char *mode) { return fetch_board_day(c, mode, 0); }
+
+static long utc_today(void)
+{
+    time_t t = time(NULL);
+    struct tm *tm = gmtime(&t);
+    return tm ? (tm->tm_year + 1900) * 10000L + (tm->tm_mon + 1) * 100L + tm->tm_mday : 0;
 }
 
 static AprLock sync_lock=APR_LOCK_INIT;
@@ -675,8 +714,8 @@ processed:
         }
         if(f) {if(ferror(f)) failed=1; if(fclose(f)) failed=1;}
     }
-    {int a=fetch_board(&c,"story"),b=fetch_board(&c,"daily"),d=fetch_board(&c,"gauntlet"); char n[24];
-     snprintf(n,sizeof n,"%d",sent); say("Uploaded %s score(s).\n",n); if(!a || !b || !d) failed=1;}
+    {int a=fetch_board(&c,"story"),b=fetch_board(&c,"daily"),d=fetch_board(&c,"gauntlet"),e=fetch_board_day(&c,"daily",utc_today()); char n[24];
+     snprintf(n,sizeof n,"%d",sent); say("Uploaded %s score(s).\n",n); if(!a || !b || !d || !e) failed=1;}
     apr_unlock(&sync_lock); return failed;
 }
 

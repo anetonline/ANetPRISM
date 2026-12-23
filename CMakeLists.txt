@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(anetprism VERSION 1.0.10 LANGUAGES C)
+project(anetprism VERSION 1.1.0 LANGUAGES C)
 option(APR_TESTS_ONLY "Build isolated regressions without the door" OFF)
 option(APR_TESTING "Enable test-only gameplay shortcuts" OFF)
 
@@ -10,7 +10,8 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # OpenDoors is vendored as a plain copy of github.com/RealDeuce/OpenDoors
-# (with patches/ applied: the telnet held-CR fix).
+# (6.4.0 and later return a telnet CR at once, so the held-CR patch this
+# door used to carry is no longer needed).
 set(OPENDOORS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 include(CTest)
 set(OPENDOORS_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/OpenDoors" CACHE PATH "OpenDoors source")
@@ -32,7 +33,7 @@ endif()
 add_executable(anetprism
     src/main.c src/term.c src/gfx.c src/fx.c src/music_data.c src/board.c src/play.c
     src/ui.c src/data.c src/portraits.c src/battle.c src/story.c src/daily.c src/title.c
-    src/lobby.c src/chat.c src/ibbs.c src/player.c src/names.c src/storage.c src/dropfile.c)
+    src/lobby.c src/chat.c src/ibbs.c src/player.c src/names.c src/storage.c src/dropfile.c src/pal.c src/gems_data.c)
 target_compile_options(anetprism PRIVATE -Wall -Wextra)
 if(APR_TESTING)
     # test-only keys (auto-play a move, finish an enemy); never in a release
@@ -78,7 +79,7 @@ if(BUILD_TESTING)
     add_executable(test_daily tests/test_daily.c src/board.c)
     target_include_directories(test_daily PRIVATE src)
     add_test(NAME daily_clock COMMAND test_daily)
-    add_executable(test_input tests/test_input.c src/play.c src/board.c)
+    add_executable(test_input tests/test_input.c src/play.c src/board.c src/pal.c)
     target_include_directories(test_input PRIVATE src)
     add_test(NAME input COMMAND test_input)
 endif()
@@ -116,7 +117,7 @@ if(BUILD_TESTING)
     endif()
 endif()
 if(BUILD_TESTING)
-    add_executable(test_finale tests/test_finale.c src/data.c src/portraits.c)
+    add_executable(test_finale tests/test_finale.c src/data.c src/portraits.c src/pal.c)
     target_include_directories(test_finale PRIVATE src)
     add_test(NAME finale COMMAND test_finale)
     if(Python3_FOUND)

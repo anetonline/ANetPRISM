@@ -3,7 +3,7 @@
 <img width="1328" height="957" alt="image" src="https://github.com/user-attachments/assets/b728c062-6152-4372-87c3-9703ea9f5880" />
 
 
-# ANetPRISM 1.0.10
+# ANetPRISM 1.1.0
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
@@ -34,11 +34,14 @@ Windows, FreeBSD and macOS.
   your first run is the one that counts.
 - **The Gauntlet.** Endless waves, health carried between them, a shrine
   blessing every third wave. How far can you get?
-- **Graphics in CP437 half-blocks**: gems with a different silhouette per
-  color, animated swaps, falls, flashes, sparkles and damage numbers.
+- **Graphics for every terminal**: CP437 half-block art in 16 colors,
+  shaded 256-color and smooth 24-bit color looks, and PRISM HD in SyncTERM,
+  where the gems are real anti-aliased pixel art. Every gem color has its
+  own silhouette; swaps, falls, flashes, sparkles and damage numbers are
+  animated. Each player picks a look, and V switches it in any game.
 - **Mouse play in SyncTERM**: click two gems or drag one onto its
-  neighbour; click spells and buttons. Everything also works from the
-  keyboard on any ANSI terminal.
+  neighbour; click spells, buttons and every key on the bottom line.
+  Everything also works from the keyboard on any ANSI terminal.
 - **Sound and music in SyncTERM**: synthesized sound effects (SyncTERM
   1.10 and later) and three original MIDI pieces - title, battle and boss
   themes (SyncTERM 2.0). Nothing is sent to terminals that can't play it.
@@ -47,6 +50,48 @@ Windows, FreeBSD and macOS.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.1.0
+
+- **256-color and 24-bit PRISM.** In 256 colors: shaded gems on a glass
+  board, a twelve-hue rainbow on the title, gradient meters and title bars.
+  In 24-bit color: smoothly lit gems with a sheen that sweeps the board,
+  glass tiles, soft pulsing highlights, a night-sky title with a turning
+  spectrum, and a world map where each gray region keeps a ghost of its
+  color and blooms back to full color when you win it. Options has a new
+  **Colors** setting (Auto, 16, 256, 24-bit or HD, kept per player), and
+  **V** cycles 16 / 256 / 24-bit / HD at any time, in any game. Auto picks the most the
+  terminal reports: 24-bit for SyncTERM's graphical modes and terminals
+  known for it, 256 for other modern terminals. The 16-color look is
+  unchanged.
+- **PRISM HD (SyncTERM).** In SyncTERM's graphical modes the gems become
+  real pixel art: faceted, anti-aliased 48x32 sprites (with flare, nova and
+  frost overlays) pasted over the glass board through SyncTERM's image
+  buffer. The sprite sheet (74 KB) is stored in SyncTERM's cache once per
+  BBS. A fifth Colors choice; Auto picks it when SyncTERM reports pixel
+  graphics and 8x16 character cells.
+- **A real campfire.** Camp's fire is now a little heat simulation:
+  flickering flames from deep red to white-hot, rising embers, drifting
+  smoke, crossed logs in a ring of stones, a moon, and firelight on the
+  ground. In every color mode (16 colors folds it to the DOS palette).
+- **Click the footer.** Every key in the bottom line (Q back, H hint,
+  Left/Right, PgUp ...) can be clicked, and in SyncTERM the one under the
+  pointer lights up.
+- **Your terminal, by name.** Options now names the terminal: SyncTERM's
+  own version ("SyncTERM 2.0b"), or what a modern terminal reports
+  (XTVERSION, Secondary DA). Classic BBS terminals that don't answer are
+  sent nothing new.
+- **The InterBBS Daily board was never "today's".** The hub keeps each
+  player's best Daily Prism of any day, so the tab showed old scores. With
+  a hub that keeps per-day boards (`tools/hub/scorehub-daily-boards.patch`)
+  it now shows today's scores; otherwise it is titled "Best Daily Prism".
+  See [InterBBS compatibility](docs/INTERBBS-COMPATIBILITY.md).
+- **OpenDoors updated** to the current RealDeuce/OpenDoors (6.4.0 and
+  later), with DOOR32.SYS placeholder-handle checks, DOORDROP.INI and
+  BBSDEV.DRP support, batched socket output and a built-in fix for the
+  telnet Enter key, so this door no longer patches OpenDoors. A
+  `DOORDROP_INI` or `BBSDEV_DRP` path relative to the BBS's folder still
+  works when the door moves into its own folder.
 
 ## What's new in 1.0.10
 

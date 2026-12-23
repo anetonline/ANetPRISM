@@ -6,6 +6,7 @@
 #include "fx.h"
 #include "term.h"
 #include "music.h"
+#include "gems.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -14,6 +15,7 @@ FxPrefs g_fx = { 1, 1, 1 };
 
 static int s_started = 0, s_mouse = 0, s_hover = 0, s_ice = 0, s_pal = 0, s_synth = 0, s_ansi = 0, s_midi = 0;
 static int s_rainbow_active = 0;
+static void b64(const unsigned char *in, size_t n, char *out);
 static int s_track = MUS_NONE, s_track_uploaded[MUS_COUNT];
 static int s_chan = 0, s_temp = 0, s_seen_events = 0;
 
@@ -45,15 +47,155 @@ void fx_detect(void)
         uint64_t end = term_now() + 1500;
         while (!g_caps.answered && term_now() < end) collect(50);
     }
-    if (!g_caps.cterm) return;
+    if (!g_caps.cterm) {
+        /* Not CTerm.  A terminal that answered DA may be a modern one: ask
+         * its name (XTVERSION) and its Secondary DA.  Replies come in order,
+         * so once DA2 is in, any XTVERSION reply is too.  Old BBS terminals
+         * that answer neither are never sent anything else. */
+        if (g_caps.answered) {
+            uint64_t end = term_now() + 800;
+            term_ctl("\x1b[>0q\x1b[>c");
+            while (!g_caps.da2 && term_now() < end) collect(50);
+        }
+        return;
+    }
     term_ctl("\x1b[<c");                               /* CTerm feature list */
     if (g_caps.rev_major >= 2 || (g_caps.rev_major == 1 && g_caps.rev_minor >= 333))
         term_ctl(APC "Q;midi" ST);                     /* can this session play MIDI? */
     {
         uint64_t end = term_now() + 1200;
         while (!g_caps.ctda && term_now() < end) collect(50);
-        collect(300);                                  /* the MIDI answer comes after */
+        /* the CTerm feature list means SyncTERM 1.1 or later, which ignores
+         * an APC it doesn't know: ask which SyncTERM this is */
+        if (g_caps.ctda) term_ctl(APC "VER" ST);
+        if (g_caps.ctda) term_ctl("\x1b[16t");       /* the character cell in pixels, for PRISM HD */
+        collect(300);                                  /* the MIDI and version answers come after */
     }
+}
+
+/* SyncTERM: CTerm feature 6 (it is left out in text-mode SyncTERM, which
+ * has no 256-color palette).  Anything else: a terminal that answers
+ * Secondary DA or XTVERSION is a modern emulator (xterm, VTE, Konsole,
+ * Windows Terminal, iTerm2, PuTTY, mintty, tmux, kitty, WezTerm ...), and
+ * those all do 256 colors.  Classic BBS terminals answer neither. */
+int fx_can_256(void)
+{
+    if (g_caps.cterm) return g_caps.ext_pal;
+    return g_caps.da2 || g_caps.ident[0];
+}
+
+/* 24-bit color: SyncTERM has done 38;2 since 1.1, alongside its extended
+ * palette.  Elsewhere only terminals known for it: most modern ones do, but
+ * a few (macOS Terminal) take only 256 colors, so Auto stays at 256 for an
+ * unknown one and the player can still choose 24-bit. */
+int fx_can_24bit(void)
+{
+    static const char *const KNOWN[] = { "kitty", "WezTerm", "iTerm2", "foot", "ghostty", "Ghostty", "Alacritty",
+                                         "XTerm", "tmux", "mintty", "Konsole", "contour", "rio", "Windows Terminal" };
+    size_t i;
+    if (g_caps.cterm) return g_caps.ext_pal;
+    for (i = 0; i < sizeof KNOWN / sizeof KNOWN[0]; i++) if (g_caps.ident[0] && strstr(g_caps.ident, KNOWN[i])) return 1;
+    if (!g_caps.da2) return 0;
+    if (g_caps.da2_kind == 0) return g_caps.da2_ver == 10 || g_caps.da2_ver == 95 || g_caps.da2_ver == 136;
+    return g_caps.da2_kind == 41 || g_caps.da2_kind == 65 || g_caps.da2_kind == 77 || g_caps.da2_kind == 84;
+}
+
+/* PRISM HD: SyncTERM's pixel APCs (LoadPPM, LoadPBMBlob, Paste with a mask
+ * buffer: CTerm 1.329 and later), pixel operations in its feature list, and
+ * the 8x16 cells the sprite sheet is drawn for. */
+int fx_can_hd(void)
+{
+    return g_caps.cterm && g_caps.ctda && g_caps.pixels && g_caps.ext_pal &&
+           (g_caps.rev_major >= 2 || (g_caps.rev_major == 1 && g_caps.rev_minor >= 329)) &&
+           g_caps.cell_w == 8 && g_caps.cell_h == 16;
+}
+
+/* The sheet goes into this BBS's SyncTERM cache once (it keeps it between
+ * calls; the name carries a hash of the art), then into image buffer 1, and
+ * its mask into the mask buffer, once per session. */
+static int s_hd_ready = 0, s_hd = 0;
+
+/* ask SyncTERM's cache for the sheet: 1 there, 0 missing, -1 no answer
+ * (a cache SyncTERM can't use drops every cache command silently) */
+static int hd_cached(void)
+{
+    int before = g_caps.cache_replies;
+    uint64_t end = term_now() + 1500;
+    char q[64];
+    snprintf(q, sizeof q, APC "C;L;%s" ST, GEMS_FILE);
+    term_ctl(q);
+    while (g_caps.cache_replies == before && term_now() < end && term_online()) term_key(50);
+    if (g_caps.cache_replies == before) return -1;
+    return strstr(g_caps.cache, GEMS_FILE) != NULL;
+}
+
+/* send `verb` then the base64 of data: APC SyncTERM:<verb><b64> ST */
+static int apc_b64(const char *verb, const unsigned char *data, unsigned size)
+{
+    size_t n = strlen(APC) + strlen(verb) + (size + 2) / 3 * 4 + strlen(ST) + 1;
+    char *s = malloc(n);
+    if (!s) return 0;
+    snprintf(s, n, APC "%s", verb);
+    b64(data, size, s + strlen(s));
+    strcat(s, ST);
+    term_ctl(s);
+    free(s);
+    return 1;
+}
+
+/* The sheet goes into this BBS's SyncTERM cache once (it keeps it between
+ * calls; the name carries a hash of the art) and from there into image
+ * buffer 1; if the cache can't be confirmed it is sent straight to the
+ * buffer instead.  Its mask goes to the mask buffer.  Once per session. */
+static int hd_prepare(void)
+{
+    char t[96];
+    int have;
+    if (s_hd_ready) return 1;
+    have = hd_cached();
+    if (have == 0) {
+        snprintf(t, sizeof t, "C;S;%s;", GEMS_FILE);
+        if (!apc_b64(t, GEMS_PPM, GEMS_PPM_SIZE)) return 0;
+        have = hd_cached();                            /* stored? */
+    }
+    if (have == 1) {
+        snprintf(t, sizeof t, APC "C;LoadPPM;B=1;%s" ST, GEMS_FILE);
+        term_ctl(t);
+    } else if (!apc_b64("C;LoadPPMBlob;B=1;", GEMS_PPM, GEMS_PPM_SIZE)) return 0;
+    if (!apc_b64("C;LoadPBMBlob;", GEMS_PBM, GEMS_PBM_SIZE)) return 0;
+    s_hd_ready = 1;
+    return 1;
+}
+
+int fx_hd_on(void) { return s_hd; }
+
+void fx_set_color(int pref)
+{
+    int d = DEPTH_16;
+    s_hd = (pref == COLOR_HD || pref == COLOR_AUTO) && fx_can_hd() && s_started && hd_prepare();
+    if (s_hd || pref == COLOR_HD || pref == COLOR_24BIT || (pref == COLOR_AUTO && fx_can_24bit())) d = DEPTH_24BIT;
+    else if (pref == COLOR_256 || (pref == COLOR_AUTO && fx_can_256())) d = DEPTH_256;
+    term_set_depth(d);
+    term_set_blit(s_hd, g_caps.cell_w, g_caps.cell_h);
+}
+
+static const char *da2_name(void)
+{
+    switch (g_caps.da2_kind) {
+        case 0:
+            if (g_caps.da2_ver == 10) return "Windows Terminal";
+            if (g_caps.da2_ver == 95) return "iTerm2";
+            if (g_caps.da2_ver == 136) return "PuTTY";
+            return "VT100-class terminal";
+        case 1: return "VT220-class terminal";
+        case 41: return "xterm";
+        case 65: return "VTE terminal";
+        case 77: return "mintty";
+        case 83: return "GNU screen";
+        case 84: return "tmux";
+        case 85: return "rxvt-unicode";
+    }
+    return "ANSI terminal";
 }
 
 /* Audio APCs arrived in SyncTERM 1.10; its CTerm revisions before that are
@@ -67,12 +209,21 @@ int fx_rainbow_on(void) { return s_pal; }
 int fx_sound_kind(void) { return !g_fx.sound ? 0 : s_synth ? 2 : s_ansi ? 1 : 0; }
 int fx_music_ok(void) { return s_midi; }
 
+/* One line for the options screen: the terminal's name (as it gave it, or
+ * as worked out from its replies) and what the door uses of it. */
 const char *fx_describe(void)
 {
-    static char buf[90];
-    if (g_caps.cterm) snprintf(buf, sizeof buf, "SyncTERM (CTerm %d.%d)%s%s%s", g_caps.rev_major, g_caps.rev_minor,
-                               s_synth ? ", synth audio" : s_ansi ? ", ANSI music" : "", s_midi ? ", MIDI" : "",
-                               s_ice ? ", iCE color" : "");
+    static char buf[160];
+    const char *c256 = fx_can_hd() ? ", PRISM HD" : fx_can_24bit() ? ", 24-bit color" : fx_can_256() ? ", 256 colors" : "";
+    if (g_caps.cterm) {
+        char name[64];
+        if (g_caps.ident[0]) snprintf(name, sizeof name, "%s", g_caps.ident);
+        else snprintf(name, sizeof name, "%s", g_caps.ctda ? "SyncTERM" : "CTerm terminal");
+        snprintf(buf, sizeof buf, "%s (CTerm %d.%d)%s%s%s%s", name, g_caps.rev_major, g_caps.rev_minor,
+                 s_synth ? ", synth audio" : s_ansi ? ", ANSI music" : "", s_midi ? ", MIDI" : "",
+                 s_ice && !*c256 ? ", iCE color" : "", c256);
+    } else if (g_caps.ident[0]) snprintf(buf, sizeof buf, "%s%s%s", g_caps.ident, s_mouse ? ", mouse" : "", c256);
+    else if (g_caps.da2) snprintf(buf, sizeof buf, "%s%s%s", da2_name(), s_mouse ? ", mouse" : "", c256);
     else if (g_caps.answered) snprintf(buf, sizeof buf, "ANSI terminal with mouse reporting");
     else snprintf(buf, sizeof buf, "ANSI terminal (keyboard)");
     return buf;
@@ -304,6 +455,8 @@ void fx_stop(void)
     }
     s_started = 0;
     s_mouse = s_hover = s_ice = 0;
+    s_hd = 0;
+    term_set_blit(0, 0, 0);
     term_set_ice(0);
     term_set_sync(0);
 }

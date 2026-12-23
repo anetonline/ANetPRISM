@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../src/story.c"
-Mouse g_mouse; uint8_t g_px[PX_H][PX_W];
+Mouse g_mouse; Color g_px[PX_H][PX_W]; int term_24bit(void){return 0;} int term_256(void){return 0;} void term_rgb_of(Color c,int v[3]){(void)c;v[0]=v[1]=v[2]=0;} Color gfx_get(int x,int y){(void)x;(void)y;return 0;}
 static int online=1,drop_in_battle,drop_at_ending,battles,saves,endings,last_stage=-1; static Player saved; static const char *keys="";
 int battle_run(Player *p,BattleSetup *bs){(void)p;assert(bs->stage>=0 && bs->stage<NSTAGES);battles++;last_stage=bs->stage;bs->dealt=400;bs->shards=5;if(drop_in_battle)online=0;return BR_WIN;}
 int player_save(const Player *p){saves++;saved=*p;return 1;}
@@ -20,10 +20,10 @@ int ui_wait(int n){(void)n;return KEY_ENTER;} int ui_tick_left(const uint64_t*p,
 void ui_comma(long v,char*o,int n){snprintf(o,(size_t)n,"%ld",v);} void ui_button(int x,int y,int w,int i){(void)x;(void)y;(void)w;(void)i;} int ui_button_at(int x,int y){(void)x;(void)y;return -1;}
 void ui_buttons_reset(void){} void ui_footer(const char*s){(void)s;} void ui_header(const char*a,const char*b,uint8_t c){(void)a;(void)b;(void)c;} void ui_ticker(int y){(void)y;}
 void lobby_run(void){} void fx_jingle(int n){(void)n;} void fx_music(int n){(void)n;} void fx_poll(void){} void fx_rainbow(int n){(void)n;} void fx_rainbow_off(void){} int fx_rainbow_on(void){return 0;} void fx_sfx(int a,int b){(void)a;(void)b;}
-void gfx_clear(uint8_t c){(void)c;} void gfx_hline(int a,int b,int c,uint8_t d){(void)a;(void)b;(void)c;(void)d;} void gfx_line(int a,int b,int c,int d,uint8_t e){(void)a;(void)b;(void)c;(void)d;(void)e;}
-void gfx_plot(int a,int b,uint8_t c){(void)a;(void)b;(void)c;} void gfx_rect(int a,int b,int c,int d,uint8_t e){(void)a;(void)b;(void)c;(void)d;(void)e;} void gfx_resolve_all(void){}
-void gfx_resolve_rect(int a,int b,int c,int d,int e,int f){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;} int gfx_text(int a,int b,const char*s,int c,int d,uint8_t e,uint8_t f){(void)a;(void)b;(void)s;(void)c;(void)d;(void)e;(void)f;return 0;}
-void gfx_tri(int a,int b,int c,int d,int e,int f,uint8_t g){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;}
+void gfx_clear(Color c){(void)c;} void gfx_hline(int a,int b,int c,Color d){(void)a;(void)b;(void)c;(void)d;} void gfx_line(int a,int b,int c,int d,Color e){(void)a;(void)b;(void)c;(void)d;(void)e;}
+void gfx_plot(int a,int b,Color c){(void)a;(void)b;(void)c;} void gfx_rect(int a,int b,int c,int d,Color e){(void)a;(void)b;(void)c;(void)d;(void)e;} void gfx_resolve_all(void){}
+void gfx_resolve_rect(int a,int b,int c,int d,int e,int f){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;} int gfx_text(int a,int b,const char*s,int c,int d,Color e,Color f){(void)a;(void)b;(void)s;(void)c;(void)d;(void)e;(void)f;return 0;}
+void gfx_tri(int a,int b,int c,int d,int e,int f,Color g){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;}
 void scr_center(int y,const char*s,uint8_t a){(void)y;(void)a;if(!strcmp(s,"The Hueless King shatters like a dropped lens."))endings++;if(endings && drop_at_ending)online=0;}
 void scr_clear(uint8_t a){(void)a;} void scr_fill(int a,int b,int c,int d,unsigned char e,uint8_t f){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;} void scr_flush(void){}
 void scr_printf(int x,int y,uint8_t a,const char*f,...){(void)x;(void)y;(void)a;(void)f;} void scr_put(int x,int y,const char*s,uint8_t a){(void)x;(void)y;(void)s;(void)a;} void scr_putc(int x,int y,unsigned char c,uint8_t a){(void)x;(void)y;(void)c;(void)a;}
