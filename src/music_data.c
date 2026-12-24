@@ -619,9 +619,9 @@ static const unsigned char MUSIC_BOSS[3140] = {
 };
 
 static const MusicTrack TRACKS[] = {
-    { "aprism-title1.mid", MUSIC_TITLE, sizeof MUSIC_TITLE },
-    { "aprism-battle1.mid", MUSIC_BATTLE, sizeof MUSIC_BATTLE },
-    { "aprism-boss1.mid", MUSIC_BOSS, sizeof MUSIC_BOSS },
+    { "aprism-title1.mid", MUSIC_TITLE, sizeof MUSIC_TITLE, 41739 },
+    { "aprism-battle1.mid", MUSIC_BATTLE, sizeof MUSIC_BATTLE, 29091 },
+    { "aprism-boss1.mid", MUSIC_BOSS, sizeof MUSIC_BOSS, 32000 },
 };
 
 const MusicTrack *music_track(int track)

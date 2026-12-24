@@ -18,6 +18,8 @@ static int s_rainbow_active = 0;
 static void b64(const unsigned char *in, size_t n, char *out);
 static int s_track = MUS_NONE, s_track_uploaded[MUS_COUNT];
 static int s_chan = 0, s_temp = 0, s_seen_events = 0;
+static uint64_t s_flushed_at = 0;        /* our own Flush: its "went idle" is expected */
+static uint64_t s_next_due = 0;           /* when the copy playing now ends: queue another then */
 
 #define APC "\x1b_SyncTERM:"
 #define ST  "\x1b\\"
@@ -325,10 +327,16 @@ static void b64(const unsigned char *in, size_t n, char *out)
     out[o] = 0;
 }
 
-static void queue_track(int track)
+/* Channel 0 is a FIFO and SyncTERM starts the next file the moment one
+ * ends, so the loop has no gap as long as the next copy is already queued:
+ * `copies` go in now, and fx_poll() adds one each time a copy should have
+ * finished.  (QueueMIDI has no crossfade -- that's for PCM channels.)  1.1.0
+ * waited for "channel idle" and then queued it again: a gap every loop. */
+static void queue_track(int track, int copies)
 {
     const MusicTrack *m = music_track(track);
     char b[200];
+    int i;
     if (!m) return;
     if (!s_track_uploaded[track]) {
         /* store the file in this BBS's SyncTERM cache, once per session */
@@ -342,8 +350,12 @@ static void queue_track(int track)
         free(s);
         s_track_uploaded[track] = 1;
     }
-    snprintf(b, sizeof b, APC "A;QueueMIDI;%s" ST APC "A;Update;C=0" ST, m->file);
-    term_ctl(b);
+    for (i = 0; i < copies; i++) {
+        snprintf(b, sizeof b, APC "A;QueueMIDI;%s" ST, m->file);
+        term_ctl(b);
+    }
+    term_ctl(APC "A;Update;C=0" ST);              /* a safety net: told if it ever runs dry */
+    s_next_due = term_now() + (uint64_t)m->ms;
 }
 
 void fx_music(int track)
@@ -353,17 +365,33 @@ void fx_music(int track)
     if (track == s_track) return;
     s_track = MUS_NONE;
     term_ctl(APC "A;Flush;C=0;O=400" ST);
-    if (track != MUS_NONE) { s_track = track; queue_track(track); }
+    s_flushed_at = term_now();
+    if (track != MUS_NONE) { s_track = track; queue_track(track, 2); }
 }
 
 void fx_poll(void)
 {
     if (!s_started) return;
-    /* channel 0 went idle: the track ended, so start it again */
+    if (s_track == MUS_NONE || !s_midi || !g_fx.music) { s_seen_events = g_caps.audio_events; return; }
     if (g_caps.audio_events != s_seen_events) {
         s_seen_events = g_caps.audio_events;
-        if (g_caps.audio_chan == 0 && g_caps.audio_state == 0 && s_track != MUS_NONE && s_midi && g_fx.music)
-            queue_track(s_track);
+        /* channel 0 ran dry after all (a stall, a dropped command): start over.
+         * Not the stop our own Flush made when the track changed: just arm the
+         * report again. */
+        if (g_caps.audio_chan == 0 && g_caps.audio_state == 0) {
+            if (term_now() - s_flushed_at < 2000) term_ctl(APC "A;Update;C=0" ST);
+            else queue_track(s_track, 2);
+            return;
+        }
+    }
+    if (term_now() >= s_next_due) {                   /* one copy done: keep one waiting */
+        const MusicTrack *m = music_track(s_track);
+        char b[120];
+        if (!m) return;
+        snprintf(b, sizeof b, APC "A;QueueMIDI;%s" ST, m->file);
+        term_ctl(b);
+        s_next_due += (uint64_t)m->ms;
+        if (s_next_due < term_now()) s_next_due = term_now() + (uint64_t)m->ms;   /* the door was busy a long time */
     }
 }
 

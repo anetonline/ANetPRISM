@@ -199,6 +199,13 @@ int main(int argc, char *argv[])
 {
     char name[64];
     go_home(argc, argv);
+#ifndef _WIN32
+    /* A caller hanging up must read as lost carrier, not kill the door: two of
+     * OpenDoors' socket sends (ODCom.c, the would-block retry and the one-byte
+     * send) don't pass MSG_NOSIGNAL, so a frame big enough to fill the socket
+     * buffer at the wrong moment raised SIGPIPE and skipped every cleanup. */
+    signal(SIGPIPE, SIG_IGN);
+#endif
     (void)apr_directory("data");
     if (argc == 2 && (!strcmp(argv[1], "--version") || !strcmp(argv[1], "-V"))) {
         printf("ANetPRISM v%s\n", APR_VERSION);

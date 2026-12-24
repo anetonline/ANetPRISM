@@ -4,7 +4,12 @@
 
 #include <stddef.h>
 
-typedef struct { const char *file; const unsigned char *data; size_t size; } MusicTrack;
+typedef struct {
+    const char *file;
+    const unsigned char *data;
+    size_t size;
+    long ms;                     /* one time through, for queueing the next copy */
+} MusicTrack;
 
 /* MUS_TITLE, MUS_BATTLE, MUS_BOSS (fx.h); NULL for anything else */
 const MusicTrack *music_track(int track);

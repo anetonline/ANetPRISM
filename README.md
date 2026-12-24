@@ -6,7 +6,7 @@
 
 
 
-# ANetPRISM 1.1.0
+# ANetPRISM 1.1.1
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
@@ -53,6 +53,17 @@ Windows, FreeBSD and macOS.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.1.1
+
+- **The music loops without a gap.** 1.1.0 waited for SyncTERM to say a
+  track had ended before queueing it again, which left a short silence
+  every time round. The next copy is now always queued before the one
+  playing ends (thanks, Deuce). Changing tracks no longer queues extra
+  copies either.
+- A caller hanging up at the wrong moment could kill the door before it
+  saved and cleaned up (a broken-pipe signal from inside OpenDoors); it is
+  now ordinary lost carrier.
 
 ## What's new in 1.1.0
 

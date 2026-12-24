@@ -7,12 +7,12 @@ Unpack the archive for your system into a folder of its own, for example
 
 | Archive | Use on |
 |---|---|
-| `anetprism_v1.1.0_linux-x64-static.tar.gz` | 64-bit Linux (any distribution - no libraries needed) |
-| `anetprism_v1.1.0_linux-arm64-pi.tar.gz` | Raspberry Pi 3 or newer running 64-bit Raspberry Pi OS, other ARM64 Linux |
-| `anetprism_v1.1.0_win64.zip` | 64-bit Windows |
-| `anetprism_v1.1.0_win32.zip` | 32-bit Windows, or if the 64-bit one won't start |
-| `anetprism_v1.1.0_freebsd-x64.tar.gz` | 64-bit FreeBSD 14 or newer (no libraries needed) |
-| `anetprism_v1.1.0_macos.tar.gz` | macOS 11 or newer, Apple silicon or Intel |
+| `anetprism_v1.1.1_linux-x64-static.tar.gz` | 64-bit Linux (any distribution - no libraries needed) |
+| `anetprism_v1.1.1_linux-arm64-pi.tar.gz` | Raspberry Pi 3 or newer running 64-bit Raspberry Pi OS, other ARM64 Linux |
+| `anetprism_v1.1.1_win64.zip` | 64-bit Windows |
+| `anetprism_v1.1.1_win32.zip` | 32-bit Windows, or if the 64-bit one won't start |
+| `anetprism_v1.1.1_freebsd-x64.tar.gz` | 64-bit FreeBSD 14 or newer (no libraries needed) |
+| `anetprism_v1.1.1_macos.tar.gz` | macOS 11 or newer, Apple silicon or Intel |
 
 Except on Windows, make sure the program is executable: `chmod +x anetprism`.
 

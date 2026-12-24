@@ -42,7 +42,7 @@ The FreeBSD and macOS programs are built and tested by the GitHub workflow
 
 List the four programs built here in `util/release-binaries.sha256`. Then
 
-    util/make_release.sh 1.1.0
+    util/make_release.sh 1.1.1
 
 packages one archive per platform, plus the source, into `releases/`.
 
