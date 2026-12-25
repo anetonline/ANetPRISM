@@ -35,5 +35,12 @@ int main(void){char *original="input-door32.sys";char *a[]={"door","-D",original
  };size_t i;for(i=0;i<sizeof points/sizeof points[0];i++){a[2]=original;fault(points[i]);dropfile_fix(3,a);assert(a[2]==original);assert(!active);expect(original,text);}}
  fault("");a[2]=original;put(original,"2\n");dropfile_fix(3,a);assert(a[2]==original&&!active);
  put(original,"2\n42\n38400\n");dropfile_fix(3,a);assert(a[2]==original&&!active);
+ /* a real handle on a path OpenDoors has no room for: copied unchanged */
+ {char longpath[]="a-path-that-is-longer-than-the-59-characters-OpenDoors-keeps-door32.sys";const char *real="2\n42\n38400\nSynthetic BBS\n";
+  put(longpath,real);a[2]=longpath;dropfile_fix(3,a);assert(a[2]!=longpath&&active&&strlen(a[2])<60);
+#ifndef _WIN32
+  expect(a[2],real);
+#endif
+  expect(longpath,real);dropfile_cleanup();assert(!active);}
  put("input-DOOR.SYS",text);a[2]="input-DOOR.SYS";dropfile_fix(3,a);assert(!strcmp(a[2],"input-DOOR.SYS")&&!active);
  puts("DOOR32 original preservation, recognized basename, exclusive private copy, failure cleanup and real handles: PASS");return 0;}

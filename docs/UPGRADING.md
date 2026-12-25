@@ -1,6 +1,6 @@
-# Upgrading to ANetPRISM 1.1.1
+# Upgrading to ANetPRISM 1.1.2
 
-**From 1.1.0:** stop every node and sync job, replace the program, and start again; nothing is converted. **From 1.0.8, 1.0.9 or 1.0.10:** stop every node and sync job, back up, replace the
+**From 1.1.0 or 1.1.1:** stop every node and sync job, replace the program, and start again; nothing is converted. **From 1.0.8, 1.0.9 or 1.0.10:** stop every node and sync job, back up, replace the
 program, and start again. Nothing is converted. (1.1.0 adds a `pref_color`
 line to each player file the first time that player plays; older versions
 ignore it, so rolling back is safe.) **From 1.0.7 or earlier:** follow all of this
@@ -32,7 +32,7 @@ the executable and desired documentation into the existing installation. Do not
 replace data/, hub/ or sysop configuration. Release archives do not include
 installation-specific player data, score queues, checkpoints or credentials.
 No conversion is required. Keep the executable's existing working directory.
-Check `anetprism --version` (Windows: `anetprism.exe --version`) reports 1.1.1.
+Check `anetprism --version` (Windows: `anetprism.exe --version`) reports 1.1.2.
 
 **Linux and Raspberry Pi:** `data/` and `hub/` should belong to the user the BBS
 runs the door as. `anetprism --sync` (including from cron) and

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(anetprism VERSION 1.1.1 LANGUAGES C)
+project(anetprism VERSION 1.1.2 LANGUAGES C)
 option(APR_TESTS_ONLY "Build isolated regressions without the door" OFF)
 option(APR_TESTING "Enable test-only gameplay shortcuts" OFF)
 

@@ -7,7 +7,7 @@
 
 
 
-# ANetPRISM 1.1.1
+# ANetPRISM 1.1.2
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
@@ -54,6 +54,12 @@ Windows, FreeBSD and macOS.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.1.2
+
+- The door starts when the path to DOOR32.SYS is longer than 59 characters.
+  Before, it stopped with "Unable to read door information (drop) file".
+- The Windows version tells the score hub its real version number.
 
 ## What's new in 1.1.1
 
