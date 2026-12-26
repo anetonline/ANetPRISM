@@ -18,6 +18,7 @@ const char *ui_color_name(int pref);     /* "Auto (256)", "16 colors", ... */
 
 /* floating text (damage numbers...) */
 void ui_pop(int x, int y, uint8_t attr, const char *fmt, ...);
+void ui_pop_note(int x, int y, uint8_t attr, const char *fmt, ...);   /* the same, long enough to read a sentence */
 void ui_pops_draw(void);                /* call every frame; they rise and fade */
 void ui_pops_clear(void);
 

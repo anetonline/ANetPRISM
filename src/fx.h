@@ -44,7 +44,10 @@ int  fx_sound_kind(void);      /* 0 none, 1 ANSI music jingles, 2 synth */
 int  fx_music_ok(void);
 int  fx_can_256(void);         /* the terminal said (or is known) to do 256 colors */
 int  fx_can_24bit(void);       /* ... and 24-bit color */
-int  fx_can_hd(void);          /* PRISM HD: SyncTERM pixel graphics, 8x16 cells */
+int  fx_can_hd(void);          /* PRISM HD: SyncTERM pixel graphics, in a screen mode gems.h has art for */
+const char *fx_hd_why_not(void); /* SyncTERM without HD: what to change, else NULL */
+int  fx_hd_tile_w(void);       /* a gem sprite's size in pixels */
+int  fx_hd_tile_h(void);
 int  fx_hd_on(void);           /* the gems are pixel sprites now */
 void fx_set_color(int pref);   /* COLOR_*: switch 256-color output on or off */
 

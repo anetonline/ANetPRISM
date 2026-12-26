@@ -151,9 +151,15 @@ void ui_color_toggle(void)
 {
     int to = fx_hd_on() ? COLOR_16 : term_24bit() ? (fx_can_hd() ? COLOR_HD : COLOR_16) : term_256() ? COLOR_24BIT : COLOR_256;
     int untested = (to == COLOR_256 && !fx_can_256()) || (to == COLOR_24BIT && !fx_can_24bit());
+    int was_24 = term_24bit();
     if (g_color_pref) *g_color_pref = to;
     fx_set_color(to);
     fx_sfx(SFX_CLICK, 0);
+    if (was_24 && to == COLOR_16 && fx_hd_why_not()) {     /* HD would have been next: say what it needs */
+        ui_pops_clear();
+        ui_pop_note(8, 22, ATTR(YELLOW, BLACK), "  %s  ", fx_hd_why_not());
+        return;
+    }
     ui_pop(untested ? 22 : 28, 22, ATTR(untested ? YELLOW : LCYAN, BLACK), "%s%s",
            to == COLOR_HD ? "PRISM HD" : to == COLOR_24BIT ? "24-bit PRISM" : to == COLOR_256 ? "256-color PRISM" : "16 colors",
            untested ? " (untested here)" : "");
@@ -174,18 +180,33 @@ void ui_ticker(int y)
 }
 
 /* ------------------------------------------------------------------ */
-typedef struct { int x, y, ttl; uint8_t at; char s[24]; } Pop;
+typedef struct { int x, y, ttl; uint8_t at; char s[80]; } Pop;
 static Pop g_pops[12];
+#define POP_TTL 14
+#define NOTE_TTL 60                      /* one to read: it waits before it rises and fades */
+
+static void pop_add(int x, int y, uint8_t attr, int ttl, const char *fmt, va_list ap)
+{
+    int i, best = 0;
+    for (i = 0; i < 12; i++) { if (g_pops[i].ttl <= 0) { best = i; break; } if (g_pops[i].ttl < g_pops[best].ttl) best = i; }
+    vsnprintf(g_pops[best].s, sizeof g_pops[best].s, fmt, ap);
+    g_pops[best].x = x; g_pops[best].y = y; g_pops[best].at = attr; g_pops[best].ttl = ttl;
+}
 
 void ui_pop(int x, int y, uint8_t attr, const char *fmt, ...)
 {
-    int i, best = 0;
     va_list ap;
-    for (i = 0; i < 12; i++) { if (g_pops[i].ttl <= 0) { best = i; break; } if (g_pops[i].ttl < g_pops[best].ttl) best = i; }
     va_start(ap, fmt);
-    vsnprintf(g_pops[best].s, sizeof g_pops[best].s, fmt, ap);
+    pop_add(x, y, attr, POP_TTL, fmt, ap);
     va_end(ap);
-    g_pops[best].x = x; g_pops[best].y = y; g_pops[best].at = attr; g_pops[best].ttl = 14;
+}
+
+void ui_pop_note(int x, int y, uint8_t attr, const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    pop_add(x, y, attr, NOTE_TTL, fmt, ap);
+    va_end(ap);
 }
 
 void ui_pops_draw(void)
@@ -196,7 +217,7 @@ void ui_pops_draw(void)
         int rise;
         uint8_t at;
         if (p->ttl <= 0) continue;
-        rise = (14 - p->ttl) / 4;
+        rise = p->ttl < POP_TTL ? (POP_TTL - p->ttl) / 4 : 0;
         at = p->ttl < 4 ? ATTR(DGRAY, BLACK) : p->at;
         if (term_24bit() && p->ttl < 8) scr_put2(p->x, p->y - rise, p->s, pal_mix(TC(0, 0, 0), pal_rgb(p->at & 15), p->ttl * 32), BLACK);
         else if (term_256() && p->ttl < 6) scr_put2(p->x, p->y - rise, p->s, XGRAY(3 + p->ttl * 3), BLACK);   /* a smooth fade */

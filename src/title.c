@@ -353,6 +353,7 @@ static void options(Player *p)
         } else if (term_256()) {
             for (i = 0; i < 23; i++) scr_putc2(57 + i, 14, 0xDB, PAL_HUE[i], BLACK);
         }
+        if (fx_hd_why_not()) scr_put(10, 15, fx_hd_why_not(), ATTR(YELLOW, BLACK));
         scr_put(10, 17, "Colors: Auto picks the most your terminal says it can show.", ATTR(DGRAY, BLACK));
         scr_put(10, 18, "V in any game cycles 16 / 256 / 24-bit / HD (SyncTERM).", ATTR(DGRAY, BLACK));
         scr_put(10, 20, "Mouse, sound and music need SyncTERM (music: SyncTERM 2.0).", ATTR(DGRAY, BLACK));

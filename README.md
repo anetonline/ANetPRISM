@@ -7,7 +7,7 @@
 
 
 
-# ANetPRISM 1.1.2
+# ANetPRISM 1.1.3
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
@@ -54,6 +54,18 @@ Windows, FreeBSD and macOS.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.1.3
+
+- **PRISM HD in nearly every SyncTERM screen mode**: VGA 80x25, EGA 80x25,
+  80x28, 80x43, 80x50, 80x60 and the 132 column modes, as well as 80x25.
+  Before, HD only came on with 8x16 characters, and in the other modes the
+  door quietly showed 24-bit color instead.
+- **The gems sit on pure black** in HD, 24-bit and 256 colors, instead of
+  dark glass tiles, so the shapes stand out. Thanks to Xbit for suggesting
+  it, and for finding that HD was missing in VGA 80x25.
+- Where SyncTERM still can't show HD, Options and the V key now say so, and
+  what to change.
 
 ## What's new in 1.1.2
 

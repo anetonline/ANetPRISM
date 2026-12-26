@@ -93,7 +93,7 @@ created by the focused mixed_interbbs CTest in build-test/mixed-clients. It does
 not configure a production BBS or contact a hub. Archive verification after packaging:
 
 ```
-python3 util/inspect_release.py releases/anetprism_v1.1.2
+python3 util/inspect_release.py releases/anetprism_v1.1.3
 ```
 
 It compares each packaged program with `util/release-binaries.sha256`.

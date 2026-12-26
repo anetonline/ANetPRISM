@@ -102,15 +102,39 @@ int fx_can_24bit(void)
     return g_caps.da2_kind == 41 || g_caps.da2_kind == 65 || g_caps.da2_kind == 77 || g_caps.da2_kind == 84;
 }
 
+/* the sprite sheet for this terminal's character cells; NULL if there isn't one */
+static const GemSheet *sheet(void)
+{
+    int i;
+    for (i = 0; i < GEM_NSHEETS; i++)
+        if (g_caps.cell_w == GEM_SHEETS[i].cell_w && g_caps.cell_h == GEM_SHEETS[i].cell_h) return &GEM_SHEETS[i];
+    return NULL;
+}
+
 /* PRISM HD: SyncTERM's pixel APCs (LoadPPM, LoadPBMBlob, Paste with a mask
  * buffer: CTerm 1.329 and later), pixel operations in its feature list, and
- * the 8x16 cells the sprite sheet is drawn for. */
+ * character cells there is a sprite sheet for. */
+static int hd_version(void)
+{
+    return g_caps.ctda && (g_caps.rev_major >= 2 || (g_caps.rev_major == 1 && g_caps.rev_minor >= 329));
+}
 int fx_can_hd(void)
 {
-    return g_caps.cterm && g_caps.ctda && g_caps.pixels && g_caps.ext_pal &&
-           (g_caps.rev_major >= 2 || (g_caps.rev_major == 1 && g_caps.rev_minor >= 329)) &&
-           g_caps.cell_w == 8 && g_caps.cell_h == 16;
+    return g_caps.cterm && hd_version() && g_caps.pixels && g_caps.ext_pal && sheet() != NULL;
 }
+
+/* Why this SyncTERM can't show PRISM HD, and what to do about it: up to 64
+ * characters.  NULL when it can, or when the terminal isn't SyncTERM. */
+const char *fx_hd_why_not(void)
+{
+    if (!g_caps.cterm || fx_can_hd()) return NULL;
+    if (!hd_version()) return "PRISM HD needs a newer SyncTERM.";
+    if (!g_caps.pixels || !g_caps.ext_pal) return "PRISM HD needs SyncTERM running in a window, not text mode.";
+    if (g_caps.cell_w <= 0 || g_caps.cell_h <= 0) return "PRISM HD: SyncTERM didn't give its character size.";
+    return "For PRISM HD set SyncTERM's Screen Mode to 80x25.";
+}
+int fx_hd_tile_w(void) { return sheet() ? sheet()->tile_w : 0; }
+int fx_hd_tile_h(void) { return sheet() ? sheet()->tile_h : 0; }
 
 /* The sheet goes into this BBS's SyncTERM cache once (it keeps it between
  * calls; the name carries a hash of the art), then into image buffer 1, and
@@ -124,11 +148,11 @@ static int hd_cached(void)
     int before = g_caps.cache_replies;
     uint64_t end = term_now() + 1500;
     char q[64];
-    snprintf(q, sizeof q, APC "C;L;%s" ST, GEMS_FILE);
+    snprintf(q, sizeof q, APC "C;L;%s" ST, sheet()->file);
     term_ctl(q);
     while (g_caps.cache_replies == before && term_now() < end && term_online()) term_key(50);
     if (g_caps.cache_replies == before) return -1;
-    return strstr(g_caps.cache, GEMS_FILE) != NULL;
+    return strstr(g_caps.cache, sheet()->file) != NULL;
 }
 
 /* send `verb` then the base64 of data: APC SyncTERM:<verb><b64> ST */
@@ -156,15 +180,15 @@ static int hd_prepare(void)
     if (s_hd_ready) return 1;
     have = hd_cached();
     if (have == 0) {
-        snprintf(t, sizeof t, "C;S;%s;", GEMS_FILE);
-        if (!apc_b64(t, GEMS_PPM, GEMS_PPM_SIZE)) return 0;
+        snprintf(t, sizeof t, "C;S;%s;", sheet()->file);
+        if (!apc_b64(t, sheet()->ppm, sheet()->ppm_size)) return 0;
         have = hd_cached();                            /* stored? */
     }
     if (have == 1) {
-        snprintf(t, sizeof t, APC "C;LoadPPM;B=1;%s" ST, GEMS_FILE);
+        snprintf(t, sizeof t, APC "C;LoadPPM;B=1;%s" ST, sheet()->file);
         term_ctl(t);
-    } else if (!apc_b64("C;LoadPPMBlob;B=1;", GEMS_PPM, GEMS_PPM_SIZE)) return 0;
-    if (!apc_b64("C;LoadPBMBlob;", GEMS_PBM, GEMS_PBM_SIZE)) return 0;
+    } else if (!apc_b64("C;LoadPPMBlob;B=1;", sheet()->ppm, sheet()->ppm_size)) return 0;
+    if (!apc_b64("C;LoadPBMBlob;", sheet()->pbm, sheet()->pbm_size)) return 0;
     s_hd_ready = 1;
     return 1;
 }

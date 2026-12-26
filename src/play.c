@@ -89,11 +89,11 @@ static void draw_gem24(const Play *p, const Gem *g, int x, int y, int flash)
  * cell's top-left in screen pixels; the part above `top` is cut off. */
 static void hd_tile(int tile, int mask, int x, int y, int top)
 {
-    int sx = (tile % GEM_SHEET_COLS) * GEM_TW, sy = (tile / GEM_SHEET_COLS) * GEM_TH;
-    int mx = (mask % GEM_SHEET_COLS) * GEM_TW, my = (mask / GEM_SHEET_COLS) * GEM_TH, cut = top - y;
-    if (cut >= GEM_TH) return;
+    int tw = fx_hd_tile_w(), th = fx_hd_tile_h(), sx = (tile % GEM_SHEET_COLS) * tw, sy = (tile / GEM_SHEET_COLS) * th;
+    int mx = (mask % GEM_SHEET_COLS) * tw, my = (mask / GEM_SHEET_COLS) * th, cut = top - y;
+    if (cut >= th) return;
     if (cut < 0) cut = 0;
-    scr_blit(x, y + cut, GEM_TW, GEM_TH - cut, sx, sy + cut, mx, my + cut);
+    scr_blit(x, y + cut, tw, th - cut, sx, sy + cut, mx, my + cut);
 }
 static void draw_gem_hd(const Play *p, const Gem *g, int x, int y, int top, int flash)
 {
@@ -159,17 +159,17 @@ void play_draw(Play *p)
         for (x = 0; x < BW; x++) {
             uint8_t bg = BLACK;
             int hint = p->hint && ((x == p->h1x && y == p->h1y) || (x == p->h2x && y == p->h2y));
-            if (term_24bit()) {                            /* glass tiles, lit from above; soft highlights */
-                Color t = (x + y) % 2 ? TC(15, 16, 25) : TC(25, 27, 40);
-                int r;
+            if (term_24bit()) {                            /* black, so the gems stand out; soft highlights, lit from above */
+                Color t = TC(0, 0, 0);
+                int r, plain = 0;
                 if (p->sel && x == p->sx && y == p->sy) t = pal_mix(TC(85, 25, 115), TC(130, 50, 170), pal_wave(p->frame, 10));
                 else if ((x == p->hx && y == p->hy) || (p->show_cursor && x == p->cx && y == p->cy)) t = TC(28, 44, 110);
                 else if (hint) t = pal_mix(TC(45, 36, 8), TC(150, 118, 28), pal_wave(p->frame, 12));
-                for (r = 0; r < 4; r++) gfx_rect(X + x * CELL_W, Y + y * 4 + r, CELL_W, 1, pal_light(t, r == 0 ? 40 : r == 3 ? -50 : 0));
+                else plain = 1;
+                for (r = 0; r < 4; r++) gfx_rect(X + x * CELL_W, Y + y * 4 + r, CELL_W, 1, plain ? t : pal_light(t, r == 0 ? 40 : r == 3 ? -50 : 0));
                 continue;
             }
-            if (term_256()) {                              /* a dark glass checkerboard, softer highlights */
-                bg = (x + y) % 2 ? XGRAY(1) : XGRAY(3);
+            if (term_256()) {                              /* softer highlights */
                 if (p->sel && x == p->sx && y == p->sy) bg = 54;
                 else if (x == p->hx && y == p->hy) bg = 18;
                 else if (p->show_cursor && x == p->cx && y == p->cy) bg = 18;
@@ -217,7 +217,7 @@ void play_draw(Play *p)
     /* rows above the board get covered back up: anything drawn there is fall-in-progress */
     gfx_resolve_rect(X, Y, BW * CELL_W, BH * CELL_H, p->ox, p->oy);
     scr_dbox(p->ox - 1, p->oy - 1, BW * CELL_W + 2, BH * CELL_H + 2, ATTR(p->frame_color, BLACK), NULL);
-    if (fx_hd_on())                                       /* PRISM HD: pixel gems over the glass tiles */
+    if (fx_hd_on())                                       /* PRISM HD: pixel gems over the board */
         for (y = 0; y < BH; y++)
             for (x = 0; x < BW; x++) {
                 const Gem *g = &p->b.g[y][x];
@@ -228,7 +228,7 @@ void play_draw(Play *p)
                     if (x == p->ax1 && y == p->ay1) { gx += (p->ax2 - p->ax1) * CELL_W * t / d; gy += (p->ay2 - p->ay1) * 4 * t / d; }
                     else if (x == p->ax2 && y == p->ay2) { gx += (p->ax1 - p->ax2) * CELL_W * t / d; gy += (p->ay1 - p->ay2) * 4 * t / d; }
                 }
-                draw_gem_hd(p, g, gx * 8, gy * 8, Y * 8, p->flash_on && p->flash.m[y][x]);
+                draw_gem_hd(p, g, gx * fx_hd_tile_w() / CELL_W, gy * fx_hd_tile_h() / 4, Y * fx_hd_tile_h() / 4, p->flash_on && p->flash.m[y][x]);
             }
 }
 

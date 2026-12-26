@@ -23,4 +23,4 @@ void gfx_plot(int x,int y,uint8_t c){(void)x;(void)y;(void)c;}
 void gfx_rect(int x,int y,int w,int h,uint8_t c){(void)x;(void)y;(void)w;(void)h;(void)c;}
 void gfx_resolve_rect(int x,int y,int w,int h,int a,int b){(void)x;(void)y;(void)w;(void)h;(void)a;(void)b;}
 void scr_dbox(int x,int y,int w,int h,uint8_t c,const char*t){(void)x;(void)y;(void)w;(void)h;(void)c;(void)t;}
-void fx_poll(void){} void term_sleep(int n){(void)n;} int term_256(void){return 0;} int fx_hd_on(void){return 0;} void scr_blit(int a,int b,int c,int d,int e,int f,int g,int h){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;(void)h;} int term_24bit(void){return 0;} void term_rgb_of(Color c,int v[3]){(void)c;v[0]=v[1]=v[2]=0;}
+void fx_poll(void){} void term_sleep(int n){(void)n;} int term_256(void){return 0;} int fx_hd_on(void){return 0;} int fx_hd_tile_w(void){return 0;} int fx_hd_tile_h(void){return 0;} void scr_blit(int a,int b,int c,int d,int e,int f,int g,int h){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;(void)g;(void)h;} int term_24bit(void){return 0;} void term_rgb_of(Color c,int v[3]){(void)c;v[0]=v[1]=v[2]=0;}

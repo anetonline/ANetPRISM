@@ -130,7 +130,7 @@ Mouse, sound effects, music and the lobby ticker can each be switched off.
 The top line names your terminal and shows what it can do.
 
 **Colors** chooses between the classic 16-color look, the 256-color PRISM
-(shaded gems on a glass board, a rainbow title, gradient bars) and 24-bit
+(shaded gems on a black board, a rainbow title, gradient bars) and 24-bit
 color (smoothly lit gems with a passing sheen, a night-sky title, and a
 world map whose gray regions keep a ghost of their color until you win
 them back). *Auto* (the default) picks the most your terminal says it can
@@ -140,9 +140,14 @@ PuTTY, iTerm2 and GNOME Terminal. Press **V** in any battle, the Daily
 Prism or the Gauntlet (or on the title screen) to cycle 16 / 256 / 24-bit;
 the game remembers your choice.
 
-**PRISM HD** (SyncTERM in a graphical mode with 8x16 characters, which is
-the usual 80x25) draws the gems as real pixel art over the board. The first
-time on each BBS SyncTERM is sent the gem pictures (74 KB) and keeps them in
-its cache. V reaches it after 24-bit.
+**PRISM HD** (SyncTERM in a window) draws the gems as real pixel art over the
+board. The first time on each BBS SyncTERM is sent the gem pictures (about
+80 KB) and keeps them in its cache. V reaches it after 24-bit.
+
+HD works in SyncTERM's PC screen modes: 80x25 (also LCD, VGA and EGA 80x25),
+80x28 up to 80x60, and the 132 column ones. **80x25** fills the window best.
+SyncTERM keeps the mode separately for each BBS: edit the BBS's entry in its
+directory (F2) and set Screen Mode there. Where HD isn't possible, Options
+says what to change.
 
 Every key shown on the bottom line can also be clicked.
