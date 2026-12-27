@@ -5,7 +5,7 @@
 
 
 
-# ANetPRISM 1.1.3
+# ANetPRISM 1.1.4
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
@@ -52,6 +52,12 @@ Windows, FreeBSD and macOS.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.1.4
+
+- A line that paused for a second lost the rest of what was on its way: HD could
+  switch itself off after a minute of waiting, or the screen was left garbled.
+  Now the door waits for the line and carries on.
 
 ## What's new in 1.1.3
 

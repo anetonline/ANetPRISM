@@ -1,11 +1,15 @@
 # Building ANetPRISM
 
 ANetPRISM is C99 with CMake. OpenDoors is included under
-`third_party/OpenDoors`: an unmodified copy of github.com/RealDeuce/OpenDoors
+`third_party/OpenDoors`: a copy of github.com/RealDeuce/OpenDoors
 (6.4.0 and later), without its Go, Rust and Python bindings. Earlier
 versions of this door patched OpenDoors' telnet input, which held back a
 carriage return so Enter needed pressing twice; OpenDoors now returns it at
 once, so the patch is gone.
+
+One fix is applied to it: `patches/opendoors-send-stall.patch`, so a line that
+pauses for a second doesn't lose output. Apply it with `git apply` if you swap in
+a fresh OpenDoors.
 
 ## On Linux, FreeBSD or macOS, for itself
 
@@ -42,7 +46,7 @@ The FreeBSD and macOS programs are built and tested by the GitHub workflow
 
 List the four programs built here in `util/release-binaries.sha256`. Then
 
-    util/make_release.sh 1.1.3
+    util/make_release.sh 1.1.4
 
 packages one archive per platform, plus the source, into `releases/`.
 
