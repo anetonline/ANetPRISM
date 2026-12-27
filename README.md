@@ -240,6 +240,13 @@ them and still share InterBBS scores and the lobby; see
 Quick local try: `./anetprism -L` (Windows: `anetprism.exe -L`) in an
 80x24 or larger terminal.
 
+## License
+
+ANetPRISM is released under the MIT license, copyright (c) 2026 Jerry Reed
+(StingRay): see [LICENSE](LICENSE).
+
+The third-party code in `third_party/` keeps its own licenses.
+
 ANetPRISM uses OpenDoors (https://github.com/RealDeuce/OpenDoors); see
 `docs/OPENDOORS-LICENSE.txt` in the release archives. All of the game's
 art, music, characters and story are original.
