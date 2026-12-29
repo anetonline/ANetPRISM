@@ -6,6 +6,8 @@
 
 # ANetPRISM 1.2.0
 
+> **"Accept no Prismitations"** - Codefenix, ConstructiveChaos BBS
+
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
 
@@ -62,6 +64,9 @@ Windows, FreeBSD and macOS.
   a very rare day, at the start of the Daily Prism (the next was July 17, 2027).
   The gems now shuffle themselves until there is one. Thanks to Gnickel of
   Eat My Shorts BBS, whose Wildcat! edition already did.
+- A motto on the title screen: "Accept no Prismitations", by Codefenix of
+  ConstructiveChaos BBS.
+- On the first page of How to play, the gems' pictures were one line too low.
 
 ## What's new in 1.1.6
 

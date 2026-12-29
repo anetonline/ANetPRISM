@@ -30,18 +30,18 @@ static void draw_logo256(unsigned t)
         int x = (i * 53 + 7) % 80, y = 4 + (i * 29 + 3) % 28, tw = (int)((t / 2 + (unsigned)i * 7) % 16);
         gfx_plot(x, y, XGRAY(tw < 8 ? 4 + tw * 2 : 4 + (15 - tw) * 2));
     }
-    for (i = 0; i <= 31; i++) gfx_plot(i, 26 - i / 8, ((unsigned)i + t) % 8 == 0 ? 229 : ((unsigned)i + t) % 8 == 1 ? 230 : 231);
-    gfx_tri(31, 30, 37, 17, 43, 30, 30);
-    gfx_tri(33, 29, 37, 20, 41, 29, 23);
-    gfx_tri(35, 28, 37, 23, 39, 28, 24);
-    gfx_line(31, 30, 37, 17, 116);
-    gfx_line(37, 17, 43, 30, 231);
-    gfx_hline(30, 31, 43, 80);
-    gfx_plot(36, 21, 231);
-    gfx_plot(36, 22, 195);
+    for (i = 0; i <= 28; i++) gfx_plot(i, 26 - i / 8, ((unsigned)i + t) % 8 == 0 ? 229 : ((unsigned)i + t) % 8 == 1 ? 230 : 231);
+    gfx_tri(28, 30, 34, 17, 40, 30, 30);
+    gfx_tri(30, 29, 34, 20, 38, 29, 23);
+    gfx_tri(32, 28, 34, 23, 36, 28, 24);
+    gfx_line(28, 30, 34, 17, 116);
+    gfx_line(34, 17, 40, 30, 231);
+    gfx_hline(30, 28, 40, 80);
+    gfx_plot(33, 21, 231);
+    gfx_plot(33, 22, 195);
     for (k = 0; k < 12; k++) {
         int wob = (int)((t / 3 + (unsigned)k) % 6) / 3;
-        gfx_line(41, 22 + k / 4, 79, 17 + k + wob, PAL_HUE[((unsigned)k * 2 + t / 2) % PAL_HUES]);
+        gfx_line(38, 22 + k / 4, 79, 17 + k + wob, PAL_HUE[((unsigned)k * 2 + t / 2) % PAL_HUES]);
     }
     for (k = 0; k < 5; k++) {
         Color grad[14];
@@ -67,23 +67,23 @@ static void draw_logo24(unsigned t)
         int x = (i * 53 + 7) % 80, sy = 4 + (i * 29 + 3) % 28, tw = pal_wave(t + (unsigned)i * 7, 22);
         gfx_plot(x, sy, pal_mix(TC(40, 44, 70), i % 7 ? TC(230, 232, 255) : TC(255, 225, 170), tw));
     }
-    for (i = 0; i <= 31; i++) {
+    for (i = 0; i <= 28; i++) {
         int pulse = (int)(((unsigned)i + 40 - t % 40) % 40);
         Color c = pal_mix(TC(200, 205, 225), TC(255, 255, 255), i * 8);
         if (pulse < 4) c = pal_mix(c, TC(255, 236, 170), 256 - pulse * 60);
         gfx_plot(i, 26 - i / 8, c);
     }
-    gfx_tri(31, 30, 37, 17, 43, 30, TC(20, 90, 110));
-    gfx_tri(33, 29, 37, 20, 41, 29, TC(15, 55, 85));
-    gfx_tri(35, 28, 37, 23, 39, 28, TC(25, 75, 120));
-    gfx_line(31, 30, 37, 17, TC(120, 220, 240));
-    gfx_line(37, 17, 43, 30, TC(240, 255, 255));
-    gfx_hline(30, 31, 43, TC(90, 170, 200));
-    gfx_plot(36, 21, TC(255, 255, 255));
-    gfx_plot(36, 22, TC(190, 240, 255));
+    gfx_tri(28, 30, 34, 17, 40, 30, TC(20, 90, 110));
+    gfx_tri(30, 29, 34, 20, 38, 29, TC(15, 55, 85));
+    gfx_tri(32, 28, 34, 23, 36, 28, TC(25, 75, 120));
+    gfx_line(28, 30, 34, 17, TC(120, 220, 240));
+    gfx_line(34, 17, 40, 30, TC(240, 255, 255));
+    gfx_hline(30, 28, 40, TC(90, 170, 200));
+    gfx_plot(33, 21, TC(255, 255, 255));
+    gfx_plot(33, 22, TC(190, 240, 255));
     for (k = 0; k < 18; k++) {
         int wob = (int)((t / 3 + (unsigned)k) % 6) / 3;
-        gfx_line(41, 22 + k / 6, 79, 16 + k + wob, pal_hsv(k * 20 + (int)t * 3, 220, 255));
+        gfx_line(38, 22 + k / 6, 79, 16 + k + wob, pal_hsv(k * 20 + (int)t * 3, 220, 255));
     }
     for (k = 0; k < 5; k++) {
         Color grad[14];
@@ -113,18 +113,18 @@ static void draw_logo(unsigned t)
         if ((i + (int)t / 5) % 11) gfx_plot(x, y, i % 4 ? DGRAY : (i % 3 ? BLUE : GRAY));
     }
     /* the beam */
-    for (i = 0; i <= 31; i++) gfx_plot(i, 26 - i / 8, ((unsigned)i + t) % 8 == 0 ? YELLOW : WHITE);
+    for (i = 0; i <= 28; i++) gfx_plot(i, 26 - i / 8, ((unsigned)i + t) % 8 == 0 ? YELLOW : WHITE);
     /* the prism */
-    gfx_tri(31, 30, 37, 17, 43, 30, CYAN);
-    gfx_tri(33, 29, 37, 20, 41, 29, BLUE);
-    gfx_line(31, 30, 37, 17, LCYAN);
-    gfx_line(37, 17, 43, 30, WHITE);
-    gfx_hline(30, 31, 43, LCYAN);
-    gfx_plot(36, 21, WHITE);
+    gfx_tri(28, 30, 34, 17, 40, 30, CYAN);
+    gfx_tri(30, 29, 34, 20, 38, 29, BLUE);
+    gfx_line(28, 30, 34, 17, LCYAN);
+    gfx_line(34, 17, 40, 30, WHITE);
+    gfx_hline(30, 28, 40, LCYAN);
+    gfx_plot(33, 21, WHITE);
     /* the fan of colors, wobbling */
     for (k = 0; k < 6; k++) {
         int wob = (int)((t / 3 + (unsigned)k) % 6) / 3;
-        gfx_line(41, 22 + k / 2, 79, 18 + k * 2 + wob, RB[k]);
+        gfx_line(38, 22 + k / 2, 79, 18 + k * 2 + wob, RB[k]);
     }
     /* the word, letter by letter */
     for (k = 0; k < 5; k++) {
@@ -150,6 +150,22 @@ static const Item MENU[] = {
 };
 #define NMENU ((int)(sizeof MENU / sizeof MENU[0]))
 
+/* the motto under the logo, in the colors of the beam; Codefenix's words */
+static void draw_motto(unsigned t)
+{
+    static const char M[] = "\"Accept no Prismitations\"";
+    static const uint8_t DOS[6] = { LRED, YELLOW, LGREEN, LCYAN, LBLUE, LMAGENTA };
+    static const uint8_t X[12] = { 203, 209, 215, 221, 191, 156, 121, 123, 117, 147, 183, 213 };      /* none too dark to read */
+    int i;
+    for (i = 0; M[i]; i++) {
+        if (term_24bit()) scr_putc2(4 + i, 10, (unsigned char)M[i], pal_hsv(i * 14 + (int)(t / 4) * 6, 120, 255), pal_mix(TC(10, 12, 46), TC(0, 0, 0), 18 * 256 / 32));
+        else if (term_256()) scr_putc2(4 + i, 10, (unsigned char)M[i], X[((unsigned)i + t / 6) % sizeof X], BLACK);
+        else scr_putc(4 + i, 10, (unsigned char)M[i], ATTR(DOS[(i / 4) % 6], BLACK));
+    }
+    if (term_24bit()) for (i = 0; i < 11; i++) scr_putc2(18 + i, 11, (unsigned char)"- Codefenix"[i], TC(150, 152, 175), pal_mix(TC(10, 12, 46), TC(0, 0, 0), 20 * 256 / 32));
+    else scr_put(18, 11, "- Codefenix", ATTR(GRAY, BLACK));
+}
+
 static void draw_title(const Player *p, int sel, unsigned t)
 {
     char s[100], d[40];
@@ -173,6 +189,7 @@ static void draw_title(const Player *p, int sel, unsigned t)
     else snprintf(s, sizeof s, "%s \xFA %s \xFA battle %d/%d", p->name, REGIONS[ENEMIES[p->stage].region].name, p->stage + 1, NSTAGES);
     scr_put(2, 1, s, ATTR(GRAY, BLACK));
     scr_put(72, 9, "A-NET", ATTR(DGRAY, BLACK));
+    draw_motto(t);
     snprintf(s, sizeof s, "Daily: %s%s", DAILY_RULES[daily_rule_today()].name,
              p->daily_date == today_utc() && p->daily_done ? " (played)" : " (new!)");
     scr_put(79 - (int)strlen(s), 1, s, p->daily_date == today_utc() && p->daily_done ? ATTR(DGRAY, BLACK) : ATTR(YELLOW, BLACK));
@@ -311,8 +328,9 @@ static void how_to_play(void)
         for (i = 1; i < 14; i++) scr_put(6, 4 + i, PAGES[page][i], ATTR(GRAY, BLACK));
         if (page == 0) {
             static const uint8_t C[6] = { LRED, LBLUE, LGREEN, YELLOW, LMAGENTA, LCYAN };
-            for (i = 0; i < 6; i++) scr_putc(8, 9 + i, (unsigned char)PAGES[0][4 + i][2], ATTR(C[i], BLACK));
+            for (i = 0; i < 6; i++) scr_putc(8, 8 + i, (unsigned char)PAGES[0][4 + i][2], ATTR(C[i], BLACK));
         }
+        if (page == 2) scr_center(20, "\"Accept no Prismitations\" - Codefenix, ConstructiveChaos BBS", ATTR(LMAGENTA, BLACK));
         ui_footer("~Left/~Right or click: page   ~Q back");
         scr_flush();
         k = ui_wait(-1);
