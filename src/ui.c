@@ -1,5 +1,6 @@
 /* ANetPRISM -- shared screen pieces.  See ui.h. */
 #include "ui.h"
+#include "pad.h"
 #include "term.h"
 #include "fx.h"
 #include "chat.h"
@@ -284,6 +285,7 @@ int ui_wait(int ms)
     }
 }
 
+int g_ui_pad_keys = 0;                    /* the next dialog has its own gamepad buttons (pad_play_keys) */
 int ui_dialog(const char *title, const char *const *lines, int nlines, uint8_t accent, int ask, int wait_ms)
 {
     int i, w = (int)strlen(title) + 8, h, x, y, k;
@@ -299,14 +301,14 @@ int ui_dialog(const char *title, const char *const *lines, int nlines, uint8_t a
     ui_buttons_reset();
     if (ask) {
         int bx = x + w / 2 - 10;
-        scr_put(bx, y + h - 3, "  [Y]es  ", ATTR(BLACK, GREEN));
-        scr_put(bx + 12, y + h - 3, "  [N]o  ", ATTR(WHITE, RED));
+        scr_put(bx, y + h - 3, pad_present() ? "  A: Yes " : "  [Y]es  ", ATTR(BLACK, GREEN));
+        scr_put(bx + 12, y + h - 3, pad_present() ? "  B: No " : "  [N]o  ", ATTR(WHITE, RED));
         ui_button(bx, y + h - 3, 9, 'Y');
         ui_button(bx + 12, y + h - 3, 8, 'N');
     }
     scr_flush();
     for (;;) {
-        k = ui_wait(wait_ms);
+        { int was = pad_mode(ask ? PAD_ASK : g_ui_pad_keys ? PAD_PLAY : PAD_MENU); k = ui_wait(wait_ms); pad_mode(was); }
         if (k == KEY_MOUSE) {
             int id = ui_button_at(g_mouse.x, g_mouse.y);
             if (ask) { if (id >= 0) return id; continue; }

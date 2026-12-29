@@ -22,5 +22,8 @@ def verify(root,work):
   harness=work/(tag+'-daily.c');harness.write_text(code);exe=work/(tag+'-daily')
   subprocess.run(['cc','-std=c99','-O2','-I',str(src),str(harness),str(src/'board.c'),'-o',str(exe)],check=True)
   outputs.append(subprocess.run([str(exe)],input=''.join(str(d)+'\n' for d in dates).encode(),capture_output=True,check=True).stdout)
- assert outputs[0]==outputs[1],'Daily definitions diverged'
- return {'dates':len(dates),'range':[dates[0],dates[-1]],'following_rng_values_per_date':256,'rule_board_hazards_weights_rng_identical':True,'sha256':hashlib.sha256(outputs[0]).hexdigest()}
+ size=len(outputs[0])//len(dates);assert len(outputs[0])==len(outputs[1])==size*len(dates)
+ changed=[d for i,d in enumerate(dates) if outputs[0][i*size:(i+1)*size]!=outputs[1][i*size:(i+1)*size]]
+ # 2027-07-17 had no legal move before 1.2.0, which reshuffles it; every other day must be the same
+ assert changed==[20270717],('Daily definitions diverged',changed)
+ return {'dates':len(dates),'range':[dates[0],dates[-1]],'following_rng_values_per_date':256,'rule_board_hazards_weights_rng_identical_except':changed,'sha256':hashlib.sha256(outputs[0]).hexdigest()}

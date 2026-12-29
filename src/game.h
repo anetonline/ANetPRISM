@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include "gfx.h"
 
-#define APR_VERSION "1.1.6"
+#define APR_VERSION "1.2.0"
 #define APR_NAME    "ANetPRISM"
 
 /* ---------------------------------------------------------------- world */

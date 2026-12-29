@@ -10,6 +10,7 @@
 #include "OpenDoor.h"
 #include "dropfile.h"
 #include "term.h"
+#include "pad.h"
 #include "fx.h"
 #include "ui.h"
 #include "game.h"
@@ -173,7 +174,7 @@ static void before_exit(void)
     if (g_locked) player_unlock();
     chat_stop();
     ibbs_spawn_sync();
-    if (g_term_up) { fx_stop(); term_shutdown(); g_term_up = 0; }
+    if (g_term_up) { pad_stop(); fx_stop(); term_shutdown(); g_term_up = 0; }
 }
 
 #ifndef _WIN32
@@ -248,6 +249,7 @@ int main(int argc, char *argv[])
     term_init();
     g_term_up = 1;
     fx_detect();
+    pad_start();
     names_choose(&NAME_HOOKS, name, sizeof name);
     if (!term_online()) od_exit(0, FALSE);
     if (!player_lock(name)) { already_playing(); od_exit(0, FALSE); }

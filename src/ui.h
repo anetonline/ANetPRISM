@@ -29,6 +29,7 @@ int  ui_button_at(int x, int y);        /* id, or -1 */
 
 /* modal message box over the current screen; returns the key (or 'Y'/'N'
  * for clicks on the yes/no buttons when ask is set) */
+extern int g_ui_pad_keys;               /* 1: dialogs take pad_play_keys() instead of A and B */
 int  ui_dialog(const char *title, const char *const *lines, int nlines, uint8_t accent, int ask, int wait_ms);
 int  ui_confirm(const char *question);
 void ui_text_input(int x, int y, int w, char *buf, int cap, uint8_t attr);   /* draws a field */

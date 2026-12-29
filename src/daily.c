@@ -88,7 +88,8 @@ static void redraw(void *ctx)
     }
     scr_printf(2, 21, ATTR(WHITE, BLACK), "%.49s", d->log);
     ui_ticker(23);
-    ui_footer("~H hint  ~C chat  ~V colors  ~? help  ~Q give up   mouse: click two gems, or drag");
+    if (pad_present()) ui_footer("Stick moves   ~A pick, then the stick swaps   ~X hint   START help   ~B give up");
+    else ui_footer("~H hint  ~C chat  ~V colors  ~? help  ~Q give up   mouse: click two gems, or drag");
     ui_pops_draw();
     if (d->burst) d->burst--;
     scr_flush();
@@ -142,6 +143,7 @@ static void setup_board(Daily *d)
             if (b->g[y][x].t < NCOLORS) { b->g[y][x].t = GEM_PRISM; b->g[y][x].sp = SP_NONE; n++; }
         }
     }
+    board_ensure_move(b);       /* draws from the board's own generator: still the same board everywhere */
 }
 
 /* The scored run being played.  OpenDoors can end the door inside any call (a
@@ -245,7 +247,9 @@ void daily_run(Player *p)
     while (d->moves > 0) {
         Move mv;
         int r, n;
+        pad_play_keys(PLAY_PAD); pad_mode(PAD_PLAY);
         k = term_key(ui_tick_left(&anim, 90));
+        pad_mode(PAD_MENU);
         fx_poll();
         if (k == KEY_HANGUP) { results(d, 0); return; }
         if ((n = ui_ticks(&anim, 90)) > 0) {          /* animate by the clock, not per wake-up */
@@ -272,7 +276,7 @@ void daily_run(Player *p)
             else if (c == 'V') ui_color_toggle();
             else if (c == '?' || c == KEY_F1) {
                 static const char *L[] = {
-                    "Swap neighbouring gems to make lines of 3 or more.",
+                    "Swap neighboring gems to make lines of 3 or more.",
                     "Every gem is worth points; today's twist changes some.",
                     "4 in a line makes a Flare, an L or T a Nova, 5 a Prism.",
                     "Cascades multiply: x1.5, x2, x2.5 ...",

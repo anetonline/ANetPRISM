@@ -276,6 +276,13 @@ static int select_or_swap(Play *p, int x, int y, Move *mv)
     return MV_NONE;
 }
 
+const PadKey PLAY_PAD[] = {
+    { PAD_UP, KEY_UP }, { PAD_DOWN, KEY_DOWN }, { PAD_LEFT, KEY_LEFT }, { PAD_RIGHT, KEY_RIGHT },
+    { PAD_A, ' ' }, { PAD_B, KEY_ESC }, { PAD_X, 'H' }, { PAD_Y, 'P' },
+    { PAD_LB, '1' }, { PAD_RB, '2' }, { PAD_LT, '3' }, { PAD_RT, '4' }, { PAD_R3, '5' },
+    { PAD_START, '?' }, { PAD_SELECT, 'Q' }, { 0, 0 }
+};
+
 int play_input(Play *p, int key, Move *mv)
 {
     int x, y;
@@ -299,7 +306,7 @@ int play_input(Play *p, int key, Move *mv)
             }
         }
         if (g_mouse.release) {
-            /* a drag from one gem onto its neighbour swaps them */
+            /* a drag from one gem onto its neighbor swaps them */
             int r = MV_NONE;
             if ((g_mouse.button==0 || g_mouse.button==-1) && on && p->px >= 0 && board_adjacent(p->px, p->py, x, y)) {
                 mv->kind = MV_SWAP; mv->x1 = p->px; mv->y1 = p->py; mv->x2 = x; mv->y2 = y;

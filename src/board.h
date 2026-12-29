@@ -76,6 +76,7 @@ void board_settle(Board *b);                         /* all the falling at once 
 
 int  board_find_move(Board *b, int *x1, int *y1, int *x2, int *y2);
 void board_shuffle(Board *b);                        /* keeps specials and hazards' places */
+int  board_ensure_move(Board *b);                    /* reshuffles a board with no legal move; 1 if it had to */
 
 /* enemy effects; each returns how many cells it changed */
 int  board_add_gloom(Board *b, int n);

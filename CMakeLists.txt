@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(anetprism VERSION 1.1.6 LANGUAGES C)
+project(anetprism VERSION 1.2.0 LANGUAGES C)
 option(APR_TESTS_ONLY "Build isolated regressions without the door" OFF)
 option(APR_TESTING "Enable test-only gameplay shortcuts" OFF)
 
@@ -31,7 +31,7 @@ else()
 endif()
 
 add_executable(anetprism
-    src/main.c src/term.c src/gfx.c src/fx.c src/music_data.c src/board.c src/play.c
+    src/main.c src/term.c src/pad.c src/gfx.c src/fx.c src/music_data.c src/board.c src/play.c
     src/ui.c src/data.c src/portraits.c src/battle.c src/story.c src/daily.c src/title.c
     src/lobby.c src/chat.c src/ibbs.c src/player.c src/names.c src/storage.c src/dropfile.c src/pal.c src/gems_data.c)
 target_compile_options(anetprism PRIVATE -Wall -Wextra)

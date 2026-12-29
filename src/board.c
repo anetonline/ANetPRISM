@@ -345,6 +345,15 @@ void board_shuffle(Board *b)
     board_fill(b);
 }
 
+/* gloom and frost can take away the last legal move */
+int board_ensure_move(Board *b)
+{
+    int d;
+    if (board_find_move(b, &d, &d, &d, &d)) return 0;
+    board_shuffle(b);
+    return 1;
+}
+
 /* cells holding a plain gem with no special and no frost, in random order */
 static int plain_cells(Board *b, int *cells)
 {

@@ -257,7 +257,7 @@ static void how_to_play(void)
 {
     static const char *const PAGES[3][14] = {
         { "THE GEMS",
-          "Swap two neighbouring gems to make a line of three or more of",
+          "Swap two neighboring gems to make a line of three or more of",
           "one color. Each color does something different in a battle:",
           "",
           "  \x1e Ruby       attacks the enemy",
@@ -268,7 +268,7 @@ static void how_to_play(void)
           "  \x1f Diamond    shards to spend at camp, and a little damage",
           "",
           "Gems that fall into new lines cascade, and every cascade step",
-          "multiplies what it does. Mouse: click a gem, then a neighbour,",
+          "multiplies what it does. Mouse: click a gem, then a neighbor,",
           "or drag. Keys: arrows to move, Space to pick, arrow to swap." },
         { "SPECIAL GEMS AND HAZARDS",
           "",

@@ -75,7 +75,7 @@ void gfx_tri(int x0, int y0, int x1, int y1, int x2, int y2, Color c)
 /* Two pixels per cell.  Without iCE color a cell's background can only be
  * one of the 8 dark colors, so a bright lower pixel goes in the foreground
  * of a lower half block instead.  When both are bright (and iCE is off) the
- * cell shows the thinner feature: the pixel unlike its neighbour outside
+ * cell shows the thinner feature: the pixel unlike its neighbor outside
  * the cell, so an edge moves half a pixel rather than a new color appearing. */
 static void resolve_cell(int x, int r, int col, int row)
 {

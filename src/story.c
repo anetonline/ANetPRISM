@@ -4,6 +4,7 @@
 #include "battle.h"
 #include "player.h"
 #include "term.h"
+#include "pad.h"
 #include "gfx.h"
 #include "fx.h"
 #include "ui.h"
@@ -548,9 +549,14 @@ void story_run(Player *p)
         scr_put(70, 20, " [C] Camp ", ATTR(BLACK, CYAN));
         ui_button(70, 20, 10, 'C');
         ui_ticker(23);
-        ui_footer("~F fight  ~C camp  ~L lobby  ~Q back to the title");
+        ui_footer(pad_present() ? "~A fight  ~X camp  ~B back to the title" : "~F fight  ~C camp  ~L lobby  ~Q back to the title");
         scr_flush();
-        k = term_key(ui_tick_left(&anim, 150));
+        {
+            static const PadKey KEYS[] = { { PAD_A, 'F' }, { PAD_START, 'F' }, { PAD_X, 'C' }, { PAD_B, KEY_ESC }, { PAD_SELECT, KEY_ESC }, { 0, 0 } };
+            pad_play_keys(KEYS); pad_mode(PAD_PLAY);
+            k = term_key(ui_tick_left(&anim, 150));
+            pad_mode(PAD_MENU);
+        }
         fx_poll();
         frame += (unsigned)ui_ticks(&anim, 150);
         if (k == KEY_NONE) continue;
@@ -581,7 +587,18 @@ static int boon(BattleSetup *bs)
         "  [3] Kindle    +2 spark at the start of each wave",
     };
     for (;;) {
-        int k = ui_dialog("A shrine glows", L, 5, YELLOW, 0, -1);
+        static const char *PL[] = {
+            "Choose a blessing:",
+            "",
+            "  X: Fortify   +20 maximum health, and heal fully",
+            "  Y: Sharpen   +1 damage per Ruby",
+            "  B: Kindle    +2 spark at the start of each wave",
+        };
+        static const PadKey KEYS[] = { { PAD_X, '1' }, { PAD_Y, '2' }, { PAD_B, '3' }, { 0, 0 } };
+        int k;
+        pad_play_keys(KEYS); g_ui_pad_keys = 1;
+        k = ui_dialog("A shrine glows", pad_present() ? PL : L, 5, YELLOW, 0, -1);
+        g_ui_pad_keys = 0;
         if (k == KEY_HANGUP) return 0;
         if (k == '1') { bs->hp_max += 20; bs->hp_in = bs->hp_max; return 1; }
         if (k == '2') { bs->ruby_bonus++; return 1; }

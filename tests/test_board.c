@@ -45,6 +45,25 @@ static void test_fill(void)
     }
 }
 
+/* The Daily Prism of 2027-07-17: fourteen frozen gems take away every move */
+static void test_no_moves(void)
+{
+    Board b;
+    Mask mk;
+    int d, seed, stuck = 0;
+    board_seed(&b, (uint32_t)(20270717u * 2654435761u) ^ 0x5eed1e55u);
+    board_fill(&b); board_add_frost(&b, 14);
+    CHECK(!board_find_move(&b, &d, &d, &d, &d));
+    CHECK(board_ensure_move(&b) == 1 && board_find_move(&b, &d, &d, &d, &d) && board_ensure_move(&b) == 0);
+    CHECK(board_find(&b, &mk, NULL, NULL, -1, -1, -1, -1, NULL) == 0);
+    for (seed = 1; seed <= 20000; seed++) {
+        board_seed(&b, (uint32_t)seed); board_fill(&b); board_add_gloom(&b, 8); board_add_frost(&b, 14);
+        stuck += board_ensure_move(&b);
+        CHECK(board_find_move(&b, &d, &d, &d, &d));
+    }
+    CHECK(stuck > 0);
+}
+
 static void test_determinism(void)
 {
     Board a, b;
@@ -168,6 +187,7 @@ int main(void)
       CHECK(board_find_move(&b,&d,&d,&d,&d)); }
 #endif
     test_fill();
+    test_no_moves();
     test_determinism();
     test_swap_and_flare();
     test_prism_and_nova();

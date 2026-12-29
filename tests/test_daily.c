@@ -36,6 +36,12 @@ void ui_ticker(int n){(void)n;} void ui_pop(int x,int y,uint8_t a,const char*f,.
 void ui_wrap(int x,int y,int w,const char*s,uint8_t a,int n){(void)x;(void)y;(void)w;(void)s;(void)a;(void)n;}
 void ui_comma(long v,char*out,int n){snprintf(out,(size_t)n,"%ld",v);if(phase==3)day=20261218;}
 int ui_confirm(const char*s){(void)s;return 1;} int ui_tick_left(const uint64_t*p,int n){(void)p;return n;} int ui_ticks(uint64_t*p,int n){(void)p;(void)n;return 0;}
+/* no gamepad here */
+const PadKey PLAY_PAD[] = { { 0, 0 } };
+int pad_present(void) { return 0; }
+int pad_mode(int m) { return m; }
+void pad_play_keys(const PadKey *t) { (void)t; }
+
 int main(void){Player p;int mode,i,found;
  for(mode=1;mode<=3;mode++) {memset(&p,0,sizeof p);phase=mode;calls=queues=saves=0;day=20261217;
    daily_run(&p);assert(calls==1 && p.daily_date==20261217 && persisted.daily_done==1 && queued_date==20261217 && queues==1);

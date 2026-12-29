@@ -28,6 +28,12 @@ void scr_center(int y,const char*s,uint8_t a){(void)y;(void)a;if(!strcmp(s,"The 
 void scr_clear(uint8_t a){(void)a;} void scr_fill(int a,int b,int c,int d,unsigned char e,uint8_t f){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;} void scr_flush(void){}
 void scr_printf(int x,int y,uint8_t a,const char*f,...){(void)x;(void)y;(void)a;(void)f;} void scr_put(int x,int y,const char*s,uint8_t a){(void)x;(void)y;(void)s;(void)a;} void scr_putc(int x,int y,unsigned char c,uint8_t a){(void)x;(void)y;(void)c;(void)a;}
 static void reset(Player *p,int tier,int stage){memset(p,0,sizeof *p);strcpy(p->name,"Finale");p->tier=tier;p->stage=stage;p->battles=20;p->career=1000;p->shards=50;p->up[0]=3;online=1;drop_in_battle=drop_at_ending=battles=saves=endings=0;}
+/* no gamepad here */
+int g_ui_pad_keys;
+int pad_present(void) { return 0; }
+int pad_mode(int m) { return m; }
+void pad_play_keys(const PadKey *t) { (void)t; }
+
 int main(void){Player p;int tier;
  for(tier=0;tier<3;tier++){long before;
   reset(&p,tier,NSTAGES-1);drop_in_battle=1;keys="F";story_run(&p);

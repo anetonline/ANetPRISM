@@ -6,6 +6,7 @@
 #include <signal.h>
 #include "OpenDoor.h"
 #include "term.h"
+#include "pad.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -607,6 +608,7 @@ static void da_reply(int priv, const long *v, int nv, int final)
             if (v[i] == 4) g_caps.pixels = 1;
             if (v[i] == 6) g_caps.ext_pal = 1;
             if (v[i] == 7) g_caps.mouse_ok = 1;
+            if (v[i] == 9) g_caps.pads = 1;
         }
     } else if (final == 'n' && priv == '=' && nv >= 3 && v[0] == 7) {
         /* audio reports: 7;102;avail answers the MIDI query; 7;<channel>;<state>
@@ -704,6 +706,8 @@ static int escape_sequence(void)
         mouse_report((int)v[0], (int)v[1], (int)v[2], c == 'm');
         return KEY_MOUSE;
     }
+    if (priv == '=' && !interm && c == 'J') { pad_report(v, nv); return KEY_NONE; }     /* a gamepad */
+    if (priv == '=' && interm == '$' && c == 'y' && v[0] == 6) { g_pad_quiet = 1; return KEY_NONE; }
     if (priv && (c == 'c' || c == 'n')) { da_reply(priv, v, nv, c); return KEY_NONE; }
     if (!priv && !interm && c == 't' && nv >= 3 && v[0] == 6) {    /* CSI 6 ; height ; width t: the cell size */
         g_caps.cell_h = (int)v[1]; g_caps.cell_w = (int)v[2];
@@ -734,6 +738,7 @@ int term_key(int wait_ms)
     for (;;) {
         int c, left = (int)((int64_t)(end - term_now()));
         if (!term_online()) return KEY_HANGUP;
+        if ((c = pad_key()) != 0) return c;
         c = rd(left > 0 ? (left > 250 ? 250 : left) : 0);
         if (c < 0) { if (left <= 0) return KEY_NONE; continue; }
         if (c & 0x1000) { int k = ext_key(c & 0xFF); g_last_cr = 0; if (k) return k; continue; }

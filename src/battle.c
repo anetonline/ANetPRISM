@@ -156,7 +156,8 @@ static void redraw(void *ctx)
     scr_printf(2, 21, ATTR(GRAY, BLACK), "%.49s", b->log[0]);       /* the panel starts at column 52 */
     scr_printf(2, 22, ATTR(WHITE, BLACK), "%.49s", b->log[1]);
     ui_ticker(23);
-    ui_footer("~1-~5 spells  ~P burst  ~H hint  ~C chat  ~V colors  ~? help  ~Q quit");
+    if (pad_present()) ui_footer("~A pick/swap  ~X hint  ~Y burst  ~L~B ~R~B ~L~T ~R~T ~R~3 spells 1-5  START help  ~B quit");
+    else ui_footer("~1-~5 spells  ~P burst  ~H hint  ~C chat  ~V colors  ~? help  ~Q quit");
     ui_button(2, 24, 0, -1);
     ui_pops_draw();
     scr_flush();
@@ -200,7 +201,7 @@ static void on_step(void *ctx, const Clear *c, int step)
     int dmg = (int)(c->gems[GEM_RUBY] * b->ruby * m + c->gems[GEM_DIAMOND] + c->gloom * 3 + 0.5);
     int sh = (int)(c->gems[GEM_SAPPHIRE] * 3 * m + 0.5), he = (int)(c->gems[GEM_EMERALD] * 3 * m + 0.5);
     int sp = c->gems[GEM_TOPAZ], pr = c->gems[GEM_AMETHYST];
-    if (step > 0) ui_pop(20 + step * 3 % 12, 12 - step % 4, ATTR(YELLOW, BLACK), "x%.2g", m);
+    if (step > 0) ui_pop(20 + step * 3 % 12, 12 - step % 4, ATTR(YELLOW, BLACK), "x%g", m);
     if (sh) { b->shield += sh; if (b->shield > 60) b->shield = 60; ui_pop(PX + 2, 17, ATTR(LBLUE, BLACK), "+%d", sh); fx_sfx(SFX_SHIELD, 0); }
     if (he && b->hp < b->maxhp) {
         int was = b->hp;
@@ -252,7 +253,10 @@ static void enemy_acts(Battle *b)
             play_settle(&b->pl, on_step);
             break;
     }
-    if (in.kind == IN_GLOOM || in.kind == IN_FROST) frames(b, 4, 40);
+    if (in.kind == IN_GLOOM || in.kind == IN_FROST) {
+        frames(b, 4, 40);
+        if (board_ensure_move(&b->pl.b)) { logmsg(b, 0, "The gems shift and settle."); frames(b, 2, 60); }
+    }
     b->ip = (b->ip + 1) % b->e->npattern;
     b->cur = b->e->pattern[b->ip];
     b->countdown = b->cur.turns;
@@ -300,8 +304,8 @@ static void burst(Battle *b)
 static void show_help(Battle *b)
 {
     static const char *L[] = {
-        "Swap two neighbouring gems to line up 3 or more of a color.",
-        "Mouse: click a gem, then its neighbour (or drag). Keys: arrows",
+        "Swap two neighboring gems to line up 3 or more of a color.",
+        "Mouse: click a gem, then its neighbor (or drag). Keys: arrows",
         "move, Space picks a gem, then an arrow swaps it that way.",
         "",
         "\x1e Ruby  attacks      \xFE Sapphire  shields   \x03 Emerald heals",
@@ -371,7 +375,9 @@ int battle_run(Player *p, BattleSetup *bs)
     while (!b->over) {
         Move mv;
         int r, n;
+        pad_play_keys(PLAY_PAD); pad_mode(PAD_PLAY);
         k = term_key(ui_tick_left(&anim, 90));
+        pad_mode(PAD_MENU);
         fx_poll();
         if (k == KEY_HANGUP) { b->over = 2; break; }
         if ((n = ui_ticks(&anim, 90)) > 0) {          /* animate by the clock, not per wake-up */

@@ -2,11 +2,16 @@
 
 ## The board
 
-Swap two neighbouring gems to make a line of three or more of one color.
+Swap two neighboring gems to make a line of three or more of one color.
 A swap that doesn't make a line slides back and costs nothing.
 
-- **Mouse** (SyncTERM): click a gem, then a neighbour - or drag a gem onto
-  its neighbour. Click spells, the Prism Burst and buttons too. Right-click
+- **Gamepad** (the newest SyncTERM 2.0): the stick or pad moves, A picks a gem
+  and then the stick swaps it that way. B puts it down again, or gives up. X
+  hint, Y Prism Burst, LB RB LT RT and a press of the right stick are spells
+  1 to 5, Start is help. In menus and on the map A chooses, B goes back and
+  X is the camp.
+- **Mouse** (SyncTERM): click a gem, then a neighbor - or drag a gem onto
+  its neighbor. Click spells, the Prism Burst and buttons too. Right-click
   cancels a selection.
 - **Keyboard**: the arrow keys move the cursor, Space (or Enter) picks the
   gem under it, and an arrow key then swaps it that way. Esc cancels.

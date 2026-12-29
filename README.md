@@ -4,7 +4,7 @@
 <img width="1329" height="961" alt="image" src="https://github.com/user-attachments/assets/815d3320-86e9-47f7-b366-269c94f1591f" />
 
 
-# ANetPRISM 1.1.6
+# ANetPRISM 1.2.0
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
@@ -41,7 +41,7 @@ Windows, FreeBSD and macOS.
   own silhouette; swaps, falls, flashes, sparkles and damage numbers are
   animated. Each player picks a look, and V switches it in any game.
 - **Mouse play in SyncTERM**: click two gems or drag one onto its
-  neighbour; click spells, buttons and every key on the bottom line.
+  neighbor; click spells, buttons and every key on the bottom line.
   Everything also works from the keyboard on any ANSI terminal.
 - **Sound and music in SyncTERM**: synthesized sound effects (SyncTERM
   1.10 and later) and three original MIDI pieces - title, battle and boss
@@ -51,6 +51,17 @@ Windows, FreeBSD and macOS.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.2.0
+
+- **Gamepads**, in the newest SyncTERM 2.0: the stick moves over the gems, A picks one
+  up and the stick swaps it, and the menus work too. See [Playing](docs/PLAYING.md).
+  The keyboard and mouse are as they were. Thanks to Deuce, SyncTERM's author, for the
+  suggestion.
+- Gloom and frost could leave a board with no possible move, in a battle or, on
+  a very rare day, at the start of the Daily Prism (the next was July 17, 2027).
+  The gems now shuffle themselves until there is one. Thanks to Gnickel of
+  Eat My Shorts BBS, whose Wildcat! edition already did.
 
 ## What's new in 1.1.6
 

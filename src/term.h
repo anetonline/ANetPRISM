@@ -87,6 +87,7 @@ typedef struct {
     int rev_major, rev_minor;
     int ctda;            /* CTerm feature list received */
     int pal, ice_ok, pixels, mouse_ok;
+    int pads;            /* CTerm feature 9: it can report gamepads (pad.h) */
     int ext_pal;         /* CTerm feature 6: the 256-color (extended) palette */
     int da2, da2_kind, da2_ver;   /* answered Secondary DA (CSI > c): a modern terminal */
     char ident[48];      /* SyncTERM:VER reply, or XTVERSION ("xterm(390)", "WezTerm ...") */

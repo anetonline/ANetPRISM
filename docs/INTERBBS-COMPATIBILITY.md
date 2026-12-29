@@ -1,6 +1,6 @@
-# InterBBS compatibility: v1.0.7 to v1.1.6
+# InterBBS compatibility: v1.0.7 to v1.2.0
 
-Separate BBS installations can upgrade independently. v1.0.7 to v1.1.6 retain
+Separate BBS installations can upgrade independently. v1.0.7 to v1.2.0 retain
 the same InterBBS wire protocol, enrollment identity and configuration. Sharing
 one local data directory between different versions is unsupported: stop all
 nodes and sync workers of that installation for its upgrade or rollback.
@@ -10,7 +10,7 @@ nodes and sync workers of that installation for its upgrade or rollback.
 On Linux x86-64, CTest `mixed_interbbs` passed. The test builds the **complete,
 unmodified v1.0.7 application from commit 489bbc0**, and the complete current
 application. The results below were first recorded with v1.0.8; the same test
-passes with v1.0.9, v1.0.10, v1.1.0, v1.1.1, v1.1.2, v1.1.3, v1.1.4, v1.1.5 and v1.1.6, which send exactly what v1.0.8 sends. The archived original CMakeLists.txt and src/ bytes are retained
+passes with v1.0.9, v1.0.10, v1.1.0, v1.1.1, v1.1.2, v1.1.3, v1.1.4, v1.1.5, v1.1.6 and v1.2.0, which send exactly what v1.0.8 sends. The archived original CMakeLists.txt and src/ bytes are retained
 in tests/legacy-v107/full; full-source-sha256.json records their provenance.
 They were compared byte for byte with `git show 489bbc0:<path>`. Unchanged
 OpenDoors sources are copied into the isolated baseline build directory.
@@ -41,6 +41,8 @@ Results:
 - 1,461 dates (2024-01-01 through 2027-12-31): actual old/new Daily setup
   functions and board generators produce identical rules, gem/special/hazard
   cells, weights, RNG states and 256 subsequent RNG values per date.
+  The one exception is 2027-07-17: v1.2.0 reshuffles that day's board, which
+  has no possible move in earlier versions.
 
 ## Protocol comparison against 489bbc0
 
@@ -93,7 +95,7 @@ Available Git history has one introduction of this protocol (8a48f30). No distin
 earlier-version executable/protocol release was available for additional native
 interoperability qualification; compatibility with untested historical releases
 is not claimed. How the hub dates a Daily score that is uploaded late was not
-tested; v1.0.8 to v1.1.6 do not change what is sent.
+tested; v1.0.8 to v1.2.0 do not change what is sent.
 
 Conclusion: mixed v1.0.7 and later clients interoperate in the isolated mock-hub
 test, subject to the hub limitation above. Each installation must still be fully

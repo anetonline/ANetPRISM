@@ -59,4 +59,8 @@ void play_settle(Play *p, StepFn step);
 void play_idle_tick(Play *p);            /* hints after a while */
 void play_anim_frame(Play *p, int ms);   /* redraw + flush + wait */
 
+
+#include "pad.h"
+extern const PadKey PLAY_PAD[];          /* a gamepad's buttons over a board */
+
 #endif

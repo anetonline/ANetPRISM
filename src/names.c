@@ -2,6 +2,7 @@
 #include "names.h"
 #include "OpenDoor.h"
 #include "term.h"
+#include "pad.h"
 #include "ui.h"
 #include "storage.h"
 #include <stdio.h>
@@ -136,9 +137,15 @@ static int ask(const NamesHooks *h, const char *alias, const char *real)
         ui_button(18, 12, (int)strlen(t), 'R');
         scr_center(15, "It's shown on the scores, in the lobby, and to other players.", ATTR(GRAY, BLACK));
         scr_center(16, "You'll only be asked once; your sysop can change it later.", ATTR(DGRAY, BLACK));
-        ui_footer("~A alias   ~R real name");
+        ui_footer(pad_present() ? "~A alias   ~X real name" : "~A alias   ~R real name");
         scr_flush();
-        k = ui_wait(-1);
+        {
+            static const PadKey KEYS[] = { { PAD_A, 'A' }, { PAD_X, 'R' }, { 0, 0 } };
+            int was = pad_mode(PAD_PLAY);
+            pad_play_keys(KEYS);
+            k = ui_wait(-1);
+            pad_mode(was);
+        }
         if (k == KEY_MOUSE) k = ui_button_at(g_mouse.x, g_mouse.y);
         if (k == KEY_HANGUP) return 0;
         if (k == 'a' || k == 'A') return 1;
