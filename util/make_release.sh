@@ -4,7 +4,7 @@
 # directory is missing is skipped.  Usage: util/make_release.sh [version]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VER="${1:-1.1.5}"
+VER="${1:-1.1.6}"
 NAME="anetprism_v$VER"
 REL="releases/$NAME"
 if [ -e "$REL" ]; then echo "Refusing to overwrite existing release directory: $REL" >&2; exit 1; fi
@@ -36,7 +36,7 @@ package() {
     cp "$dir/$bin" "$out/"
     # Preserve the exact bytes qualified natively; do not strip the staged copy.
     cp docs/*.md "$out/docs/"
-    cp README.md LICENSE "$out/"
+    cp README.md install-xtrn.ini LICENSE "$out/"
     write_diz "$out/FILE_ID.DIZ" "$what" "$uses"
     cp "$out/FILE_ID.DIZ" "$REL/FILE_ID.DIZ"      # also at the archive root
     cp third_party/OpenDoors/LICENSE "$out/docs/OPENDOORS-LICENSE.txt"
