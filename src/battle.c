@@ -183,6 +183,8 @@ static void damage_enemy(Battle *b, int dmg, const char *how)
     }
     b->ehp -= through;
     b->dealt += through;
+    b->bs->dealt = b->dealt;                /* kept current: the line can drop at any moment */
+    b->bs->won = b->ehp <= 0;
     if (through > 0) {
         ui_pop(PX + 10, 9, ATTR(WHITE, RED), "-%d", through);
         b->hurt = 4; b->shake = 4;
@@ -211,7 +213,7 @@ static void on_step(void *ctx, const Clear *c, int step)
         b->prism += pr; if (b->prism > PRISM_FULL) b->prism = PRISM_FULL;
         if (was < PRISM_FULL && b->prism >= PRISM_FULL) logmsg(b, 0, "The Prism is charged: press P (or click it) to BURST!");
     }
-    if (c->gems[GEM_DIAMOND]) b->shards += c->gems[GEM_DIAMOND];
+    if (c->gems[GEM_DIAMOND]) b->bs->shards = b->shards += c->gems[GEM_DIAMOND];
     if (c->made) logmsg(b, 0, "A special gem forms!");
     if (c->gloom) logmsg(b, 0, "Gloom shatters (%d).", c->gloom);
     if (dmg) damage_enemy(b, dmg, NULL);
@@ -333,6 +335,7 @@ int battle_run(Player *p, BattleSetup *bs)
     uint64_t last_key, anim = 0;
     memset(b, 0, sizeof *b);
     b->p = p; b->bs = bs; b->e = e;
+    bs->dealt = bs->shards = 0; bs->won = 0;
     b->hp_scale = 1.0 + 0.35 * bs->tier;
     b->atk_scale = 1.0 + 0.25 * bs->tier;
     if (bs->mode == BT_GAUNTLET) {

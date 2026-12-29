@@ -12,7 +12,7 @@ typedef struct {
     int  hp_in, hp_max;                 /* gauntlet carries health between waves */
     int  ruby_bonus, spark_bonus;       /* gauntlet boons */
     long dealt, shards, turns;          /* results */
-    int  hp_out;
+    int  hp_out, won;                   /* dealt, shards and won are kept current during the fight */
 } BattleSetup;
 
 int battle_run(Player *p, BattleSetup *bs);

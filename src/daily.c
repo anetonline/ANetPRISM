@@ -144,26 +144,37 @@ static void setup_board(Daily *d)
     }
 }
 
+/* The scored run being played.  OpenDoors can end the door inside any call (a
+ * dropped line, the time limit), so before_exit() settles it too. */
+static Daily *g_run;
+
+static void record_run(Daily *d)
+{
+    Player *p = d->p;
+    g_run = NULL;                           /* once only */
+    p->daily_date = d->date;
+    p->daily_done = 1;
+    p->daily_score = d->score;
+    if (d->score > p->daily_best) p->daily_best = d->score;
+    player_save(p);
+    ibbs_queue_date(p->name, d->score, IBBS_DAILY, d->date);
+    ibbs_nudge();
+    record_career(p, d->score / 20);
+}
+
+void daily_settle(void) { if (g_run) record_run(g_run); }
+
 static void results(Daily *d, int finished)
 {
     char t[100], sc[32];
     const char *L[7];
     char l0[80], l1[80], l2[80], l3[80];
     int n = 0, rank = 0, total = 0;
-    long today = d->date;
     ui_comma(d->score, sc, sizeof sc);
     if (term_online()) redraw(d);           /* clear away any dialog under the results */
     if (!d->practice) {
-        Player *p = d->p;
-        p->daily_date = today;
-        p->daily_done = 1;
-        p->daily_score = d->score;
-        if (d->score > p->daily_best) p->daily_best = d->score;
-        player_save(p);
-        ibbs_queue_date(p->name, d->score, IBBS_DAILY,d->date);
-        ibbs_nudge();
-        record_career(p, d->score / 20);
-        rank = scores_daily_rank(p->name,d->score,d->date,&total);
+        record_run(d);
+        rank = scores_daily_rank(d->p->name,d->score,d->date,&total);
         if (finished) fx_jingle(1);
     }
     if (!term_online()) return;
@@ -222,6 +233,7 @@ void daily_run(Player *p)
         if (k == KEY_HANGUP || k == KEY_ESC || k == 'q' || k == 'Q') return;
     }
     if (!d->practice) { Player before=*p; p->daily_date=d->date; p->daily_done = 1; p->daily_score = 0; if(!player_save(p)) {*p=before; return;} }   /* the attempt starts now */
+    if (!d->practice) g_run = d;
     setup_board(d);
     play_init(&d->pl, 2, 4, redraw, d);
     d->pl.frame_color = YELLOW;

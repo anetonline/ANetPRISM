@@ -4,7 +4,7 @@
 <img width="1329" height="961" alt="image" src="https://github.com/user-attachments/assets/815d3320-86e9-47f7-b366-269c94f1591f" />
 
 
-# ANetPRISM 1.1.4
+# ANetPRISM 1.1.5
 
 A match-three duel RPG door game for BBS systems, by StingRay of A-Net
 Online BBS.
@@ -51,6 +51,13 @@ Windows, FreeBSD and macOS.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.1.5
+
+- A dropped line in the middle of a Daily Prism, a Gauntlet run or a Story
+  fight no longer loses it: what was earned so far is scored and saved. Before,
+  the Daily could be saved as 0, with the day's scored run used up. Thanks to
+  BarelyBooting for the report.
 
 ## What's new in 1.1.4
 

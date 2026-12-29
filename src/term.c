@@ -3,6 +3,7 @@
 #if !defined(_WIN32) && !defined(_POSIX_C_SOURCE) && !defined(__APPLE__) && !defined(__FreeBSD__)
 #define _POSIX_C_SOURCE 200809L
 #endif
+#include <signal.h>
 #include "OpenDoor.h"
 #include "term.h"
 #include <stdio.h>
@@ -813,7 +814,8 @@ void term_sleep(int ms) { if (ms > 0) od_sleep((tODMilliSec)ms); }
 
 /* od_carrier() is FALSE in local mode, so it can't decide there */
 int term_local(void) { return od_control.baud == 0; }
-int term_online(void) { return od_control.baud == 0 || od_carrier(); }
+volatile sig_atomic_t g_term_hangup;       /* set by main.c's signal handler */
+int term_online(void) { return !g_term_hangup && (od_control.baud == 0 || od_carrier()); }
 
 void term_init(void)
 {

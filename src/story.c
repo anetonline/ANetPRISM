@@ -421,6 +421,40 @@ static void ending(Player *p)
     ui_wait(30000);
 }
 
+/* The fight being fought.  OpenDoors can end the door inside any call (a dropped
+ * line, the time limit), so before_exit() settles it too: story_settle(). */
+static BattleSetup *g_fight;
+static Player *g_fighter;
+static long g_run_score;                    /* the Gauntlet's earlier waves */
+
+static void record_dropped(Player *p, const BattleSetup *bs, int won)
+{
+    g_fight = NULL;                         /* once only */
+    if (won) { p->wins++; p->stage++; }
+    p->shards += bs->shards;
+    record_career(p, won ? bs->dealt : bs->dealt / 4);
+    player_save(p);
+}
+
+static int record_gauntlet(Player *p, long score, int wave)
+{
+    int best = score > p->gauntlet_best;
+    g_fight = NULL;
+    if (best) { p->gauntlet_best = score; p->gauntlet_wave = wave; }
+    player_save(p);
+    if (best) ibbs_queue(p->name, score, IBBS_GAUNTLET);
+    ibbs_nudge();
+    record_career(p, score / 10);
+    return best;
+}
+
+void story_settle(void)
+{
+    if (!g_fight) return;
+    if (g_fight->mode == BT_GAUNTLET) record_gauntlet(g_fighter, g_run_score + g_fight->dealt, g_fight->wave);
+    else { g_fighter->battles++; record_dropped(g_fighter, g_fight, g_fight->won); }
+}
+
 static void fight(Player *p)
 {
     BattleSetup bs;
@@ -433,15 +467,14 @@ static void fight(Player *p)
     bs.mode = BT_STORY;
     bs.stage = st;
     bs.tier = p->tier;
+    g_fighter = p; g_fight = &bs;
     r = battle_run(p, &bs);
     fx_music(MUS_TITLE);
+    g_fight = NULL;                         /* recorded below from here on */
     p->battles++;
     if (!term_online()) {
         /* dropped: keep what they earned */
-        if (r == BR_WIN) { p->wins++; p->stage++; }
-        p->shards += bs.shards;
-        record_career(p, r == BR_WIN ? bs.dealt : bs.dealt / 4);
-        player_save(p);
+        record_dropped(p, &bs, r == BR_WIN);
         return;
     }
     if (r == BR_WIN) {
@@ -576,6 +609,7 @@ void gauntlet_run(Player *p)
     memset(&bs, 0, sizeof bs);
     bs.mode = BT_GAUNTLET;
     bs.hp_max = bs.hp_in = 100;
+    g_run_score = 0; g_fighter = p; g_fight = &bs;
     for (wave = 1; ; wave++) {
         seed = seed * 1103515245u + 12345u;
         bs.wave = wave;
@@ -583,8 +617,11 @@ void gauntlet_run(Player *p)
         if (wave >= 15 && wave % 5 == 0) bs.stage = NSTAGES - 1;
         r = battle_run(p, &bs);
         score += bs.dealt;
+        bs.dealt = 0;
+        g_run_score = score;
         if (r != BR_WIN) break;
         score += 150L * wave;
+        g_run_score = score;
         bs.hp_in = bs.hp_out + bs.hp_max / 4;
         if (bs.hp_in > bs.hp_max) bs.hp_in = bs.hp_max;
         if (!term_online()) break;
@@ -601,14 +638,9 @@ void gauntlet_run(Player *p)
     }
     fx_music(MUS_TITLE);
     {
-        int best = score > p->gauntlet_best;
+        int best = record_gauntlet(p, score, wave);
         char a[80], b[80];
         const char *L[4];
-        if (best) { p->gauntlet_best = score; p->gauntlet_wave = wave; }
-        player_save(p);
-        if (best) ibbs_queue(p->name, score, IBBS_GAUNTLET);
-        ibbs_nudge();
-        record_career(p, score / 10);
         if (!term_online()) return;
         snprintf(a, sizeof a, "You fell on wave %d with %ld points.", wave, score);
         snprintf(b, sizeof b, "+%ld career points.", score / 10);

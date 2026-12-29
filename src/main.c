@@ -13,6 +13,7 @@
 #include "fx.h"
 #include "ui.h"
 #include "game.h"
+#include "modes.h"
 #include "player.h"
 #include "names.h"
 #include "title.h"
@@ -168,7 +169,7 @@ static void goodbye(void)
 /* OpenDoors calls this on every exit, a dropped line included */
 static void before_exit(void)
 {
-    if (g_have_player) player_save(&g_player);
+    if (g_have_player) { daily_settle(); story_settle(); player_save(&g_player); }
     if (g_locked) player_unlock();
     chat_stop();
     ibbs_spawn_sync();
@@ -176,13 +177,14 @@ static void before_exit(void)
 }
 
 #ifndef _WIN32
-/* a BBS that ends the door with a signal on hangup: let go of the
- * caller's record and the terminal modes, then die as asked */
+/* A BBS that ends the door with a signal on hangup: treat it as a lost line, so
+ * the run in progress is scored and saved on the way out.  A hang-up can signal
+ * more than once (a pty does); a second TERM or INT still ends the door at once. */
+extern volatile sig_atomic_t g_term_hangup;     /* term.c */
 static void on_signal(int sig)
 {
-    player_unlock();
-    signal(sig, SIG_DFL);
-    raise(sig);
+    if (sig != SIGHUP) signal(sig, SIG_DFL);
+    g_term_hangup = 1;
 }
 #endif
 

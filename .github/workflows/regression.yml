@@ -8,6 +8,13 @@ jobs:
       - run: util/regression.sh
       - name: Two-account file access
         run: sudo python3 tests/permissions.py build-regression/test_driver
+      - name: Hang up in the middle of a run
+        run: |
+          cmake -S . -B build-hangup -DAPR_TESTING=ON -DBUILD_TESTING=OFF
+          cmake --build build-hangup -j4
+          for how in socket pty; do for what in daily gauntlet story; do
+            python3 tests/hangup.py build-hangup/anetprism $how 2 $what
+          done; done
   windows:
     runs-on: windows-latest
     steps:
