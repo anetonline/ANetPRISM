@@ -16,9 +16,9 @@ def verify(root,work):
  outputs=[]
  for tag,src in [('v107',root/'tests/legacy-v107/full/src'),('v108',root/'src')]:
   daily=(src/'daily.c').read_text()
-  code='#include "board.h"\n#include <stdio.h>\n#include <string.h>\n#define NDAILY 7\nstatic long date;\nlong today_utc(void){return date;}\ntypedef struct {struct {Board b;} pl;int rule;long date;} Daily;\n'
+  code='#include "board.h"\n#include <stdio.h>\n#include <string.h>\n#define NDAILY 7\n#ifdef _WIN32\n#include <fcntl.h>\n#include <io.h>\n#define BINARY_OUTPUT _setmode(1,_O_BINARY)\n#else\n#define BINARY_OUTPUT (void)0\n#endif\nstatic long date;\nlong today_utc(void){return date;}\ntypedef struct {struct {Board b;} pl;int rule;long date;} Daily;\n'
   code+=function(daily,'days_since_epoch')+'\n'+function(daily,'setup_board')
-  code+='\nint main(void){while(scanf("%ld",&date)==1){Daily d;int i;memset(&d,0,sizeof d);d.date=date;d.rule=(int)(days_since_epoch(date)%NDAILY);setup_board(&d);fwrite(&d.rule,sizeof d.rule,1,stdout);fwrite(&d.pl.b,sizeof d.pl.b,1,stdout);for(i=0;i<256;i++){unsigned r=board_rand(&d.pl.b);fwrite(&r,sizeof r,1,stdout);}}return ferror(stdout)?1:0;}\n'
+  code+='\nint main(void){BINARY_OUTPUT;while(scanf("%ld",&date)==1){Daily d;int i;memset(&d,0,sizeof d);d.date=date;d.rule=(int)(days_since_epoch(date)%NDAILY);setup_board(&d);fwrite(&d.rule,sizeof d.rule,1,stdout);fwrite(&d.pl.b,sizeof d.pl.b,1,stdout);for(i=0;i<256;i++){unsigned r=board_rand(&d.pl.b);fwrite(&r,sizeof r,1,stdout);}}return ferror(stdout)?1:0;}\n'
   harness=work/(tag+'-daily.c');harness.write_text(code);exe=work/(tag+'-daily')
   subprocess.run(['cc','-std=c99','-O2','-I',str(src),str(harness),str(src/'board.c'),'-o',str(exe)],check=True)
   outputs.append(subprocess.run([str(exe)],input=''.join(str(d)+'\n' for d in dates).encode(),capture_output=True,check=True).stdout)
