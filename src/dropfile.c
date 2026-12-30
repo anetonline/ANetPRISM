@@ -63,17 +63,21 @@ void dropfile_fix(int argc, char *argv[])
     for (i = 1; i < argc - 1; i++) {
         if (strcasecmp(argv[i], "-D") == 0 || strcasecmp(argv[i], "-DROPFILE") == 0) {
             FILE *in = fopen(argv[i + 1], "r"), *out;
-            char line[256], l1[64] = "", l2[64] = "";
-            int n = 0, neg, local_win = 0;
+            char line[256], l1[64] = "", l2[64] = "", l3[64] = "";
+            int n = 0, neg, local_win = 0, no_speed;
             int too_long = strlen(argv[i + 1]) >= 60;      /* sizeof od_control.info_path */
             if (!in) return;
             if (!is_door32(argv[i + 1])) { fclose(in); return; }
             if (!fgets(l1, sizeof l1, in) || !fgets(l2, sizeof l2, in)) { fclose(in); return; }
+            if (!fgets(l3, sizeof l3, in)) l3[0] = 0;
             neg = atoi(l2) < 0;
+            /* a caller on a socket whose speed is 0: OpenDoors would take that for
+             * a local session, and the caller would see nothing */
+            no_speed = atoi(l1) == 2 && atoi(l2) > 0 && atoi(l3) == 0;
 #ifdef _WIN32
             local_win = neg || atoi(l1) == 0;
 #endif
-            if (!neg && !local_win && !too_long) { fclose(in); return; }
+            if (!neg && !local_win && !too_long && !no_speed) { fclose(in); return; }
             if(apr_fault("drop_open")) {fclose(in); return;}
             rewind(in);
 #ifdef _WIN32
@@ -96,6 +100,7 @@ void dropfile_fix(int argc, char *argv[])
                 n++;
                 if (n <= 2) fputs(neg ? "0\n" : line, out);
                 else if (n == 3 && local_win) fputs("0\n", out);
+                else if (n == 3 && no_speed) fputs("38400\n", out);
                 else fputs(line, out);
             }
             { int ok=!ferror(in) && !ferror(out) && !apr_fault("drop_write");

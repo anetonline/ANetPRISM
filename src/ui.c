@@ -288,7 +288,7 @@ int ui_wait(int ms)
 int g_ui_pad_keys = 0;                    /* the next dialog has its own gamepad buttons (pad_play_keys) */
 int ui_dialog(const char *title, const char *const *lines, int nlines, uint8_t accent, int ask, int wait_ms)
 {
-    int i, w = (int)strlen(title) + 8, h, x, y, k;
+    int i, w = (int)strlen(title) + 8, h, x, y, k, pad = pad_present();
     for (i = 0; i < nlines; i++) if ((int)strlen(lines[i]) + 6 > w) w = (int)strlen(lines[i]) + 6;
     if (w > 76) w = 76;
     h = nlines + (ask ? 6 : 4);
@@ -301,8 +301,8 @@ int ui_dialog(const char *title, const char *const *lines, int nlines, uint8_t a
     ui_buttons_reset();
     if (ask) {
         int bx = x + w / 2 - 10;
-        scr_put(bx, y + h - 3, pad_present() ? "  A: Yes " : "  [Y]es  ", ATTR(BLACK, GREEN));
-        scr_put(bx + 12, y + h - 3, pad_present() ? "  B: No " : "  [N]o  ", ATTR(WHITE, RED));
+        scr_put(bx, y + h - 3, pad ? "  A: Yes " : "  [Y]es  ", ATTR(BLACK, GREEN));
+        scr_put(bx + 12, y + h - 3, pad ? "  B: No " : "  [N]o  ", ATTR(WHITE, RED));
         ui_button(bx, y + h - 3, 9, 'Y');
         ui_button(bx + 12, y + h - 3, 8, 'N');
     }
@@ -317,6 +317,8 @@ int ui_dialog(const char *title, const char *const *lines, int nlines, uint8_t a
         if (!ask) return k;
         if (k == KEY_HANGUP) return 'N';
         k = toupper(k);
+        if (pad && k == 'A') k = 'Y';                 /* the button's letter, typed */
+        if (pad && k == 'B') k = 'N';
         if (k == 'Y' || k == 'N') return k;
         if (k == KEY_ESC) return 'N';
     }

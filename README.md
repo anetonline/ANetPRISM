@@ -5,7 +5,7 @@
 
 
 
-# ANetPRISM 1.2.0
+# ANetPRISM 1.2.1
 
 > **"Accept no Prismitations"** - Codefenix, ConstructiveChaos BBS
 
@@ -54,6 +54,18 @@ Windows, FreeBSD and macOS.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.2.1
+
+- The screens name the gamepad's buttons only while you are using the gamepad.
+  Before, having one plugged in was enough, so the Gauntlet's blessings and the
+  yes or no questions showed X, Y, A and B to someone at the keyboard, where
+  those letters did nothing. Now they work there too. Thanks to Deuce,
+  SyncTERM's author, for the report.
+- **Windows:** faster for callers. The game no longer draws everything a second time
+  in the window on the BBS computer, so that window stays blank during a call.
+- If the BBS gave the caller's speed as 0 in DOOR32.SYS, the game ran on the BBS
+  computer's own screen and the caller saw nothing. It now goes to the caller.
 
 ## What's new in 1.2.0
 

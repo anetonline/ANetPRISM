@@ -43,6 +43,12 @@ static void out_send(void)
 {
     if (!g_outlen) return;
     g_out[g_outlen] = '\0';
+#ifdef _WIN32
+    /* not od_disp_emu() for a caller: it also draws all of it in the window on
+     * the BBS computer, letter by letter, and the caller waits for that */
+    if (od_control.baud) od_disp(g_out, (INT)g_outlen, FALSE);
+    else
+#endif
     od_disp_emu(g_out, TRUE);
     g_outlen = 0;
 }
@@ -732,13 +738,13 @@ static int escape_sequence(void)
     return KEY_NONE;
 }
 
-int term_key(int wait_ms)
+static int read_key(int wait_ms, int *pad)
 {
     uint64_t end = term_now() + (uint64_t)(wait_ms < 0 ? 0 : wait_ms);
     for (;;) {
         int c, left = (int)((int64_t)(end - term_now()));
         if (!term_online()) return KEY_HANGUP;
-        if ((c = pad_key()) != 0) return c;
+        if ((c = pad_key()) != 0) { *pad = 1; return c; }
         c = rd(left > 0 ? (left > 250 ? 250 : left) : 0);
         if (c < 0) { if (left <= 0) return KEY_NONE; continue; }
         if (c & 0x1000) { int k = ext_key(c & 0xFF); g_last_cr = 0; if (k) return k; continue; }
@@ -747,7 +753,7 @@ int term_key(int wait_ms)
             g_last_cr = 0;
             if (k == KEY_MOUSE && g_mouse.press && g_mouse.button == 0) {   /* a click on a footer key */
                 int h = term_hot_at(g_mouse.x, g_mouse.y);
-                if (h) return h;
+                if (h) return pad_letter(h);
             }
             if (k) return k;
             continue;
@@ -778,6 +784,13 @@ int term_key(int wait_ms)
         if (c < 32 || c > 126) continue;
         return c;
     }
+}
+
+int term_key(int wait_ms)
+{
+    int pad = 0, k = read_key(wait_ms, &pad);
+    if (!pad && k != KEY_NONE && k != KEY_HANGUP && !(k == KEY_MOUSE && !g_mouse.press)) pad_keyboard();
+    return k;
 }
 
 /* Read and drop input until the terminal's audio channel reports going idle

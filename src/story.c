@@ -595,10 +595,15 @@ static int boon(BattleSetup *bs)
             "  B: Kindle    +2 spark at the start of each wave",
         };
         static const PadKey KEYS[] = { { PAD_X, '1' }, { PAD_Y, '2' }, { PAD_B, '3' }, { 0, 0 } };
-        int k;
+        int k, pad = pad_present();
         pad_play_keys(KEYS); g_ui_pad_keys = 1;
-        k = ui_dialog("A shrine glows", pad_present() ? PL : L, 5, YELLOW, 0, -1);
+        k = ui_dialog("A shrine glows", pad ? PL : L, 5, YELLOW, 0, -1);
         g_ui_pad_keys = 0;
+        if (pad) switch (k) {                        /* the button's letter, typed */
+            case 'x': case 'X': k = '1'; break;
+            case 'y': case 'Y': k = '2'; break;
+            case 'b': case 'B': k = '3'; break;
+        }
         if (k == KEY_HANGUP) return 0;
         if (k == '1') { bs->hp_max += 20; bs->hp_in = bs->hp_max; return 1; }
         if (k == '2') { bs->ruby_bonus++; return 1; }
