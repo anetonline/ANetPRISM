@@ -109,10 +109,12 @@ anetprism: {
         cmd: /path/to/anetprism/anetprism
         args: [ "-D", "{dropFilePath}" ]
         cwd: /path/to/anetprism
-        io: socket
+        io: stdio
     }
 }
 ```
+
+It has to be `io: stdio`: with `io: socket`, callers see a blank screen.
 
 ### Other BBS software
 
