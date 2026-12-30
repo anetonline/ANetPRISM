@@ -62,6 +62,7 @@ typedef struct {
     long career;                        /* lifetime points (InterBBS "story" board) */
     long shards;                        /* camp currency */
     int  up[NUPGRADES];
+    int  heart;                 /* Prism Heart: +2 health a level in Story, without end, once the upgrades are maxed */
     long wins, losses, battles;
     long gauntlet_best;                 /* best Gauntlet score */
     int  gauntlet_wave;                 /* waves in that run */
@@ -76,6 +77,9 @@ typedef struct {
 } Player;
 
 int  player_max_hp(const Player *p);
+#define HEART_MAX 9999         /* only so a damaged record can't be absurd */
+int  heart_open(const Player *p);
+int  heart_cost(int level);
 int  player_ruby_power(const Player *p);
 int  player_spells(const Player *p);    /* how many spells are known (1..NSPELLS) */
 

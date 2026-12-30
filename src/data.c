@@ -111,7 +111,14 @@ const DailyRule DAILY_RULES[NDAILY] = {
     { "Sapphire Sea",     "A sea of blue: Sapphires everywhere, worth double." },
 };
 
-int player_max_hp(const Player *p) { return 80 + 10 * p->up[UP_VITALITY] + 10 * (p->tier > 3 ? 3 : p->tier); }
+int player_max_hp(const Player *p) { return 80 + 10 * p->up[UP_VITALITY] + 10 * (p->tier > 3 ? 3 : p->tier) + 2 * p->heart; }
+int heart_open(const Player *p)
+{
+    int i;
+    for (i = 0; i < NUPGRADES; i++) if (p->up[i] < UPGRADES[i].max) return 0;
+    return 1;
+}
+int heart_cost(int level) { return 60 + 15 * level; }
 int player_ruby_power(const Player *p) { return 4 + p->up[UP_EDGE]; }
 int player_spells(const Player *p)
 {

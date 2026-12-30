@@ -283,10 +283,10 @@ static void camp(Player *p)
         scr_put(3, 21, "you carry.", ATTR(DGRAY, BLACK));
         scr_put(30, 3, "UPGRADES", ATTR(LCYAN, BLACK));
         for (i = 0; i < NUPGRADES; i++) {
-            int lv = p->up[i], max = UPGRADES[i].max, cost = upgrade_cost(i, lv), y = 5 + i * 4, j;
+            int lv = p->up[i], max = UPGRADES[i].max, cost = upgrade_cost(i, lv), y = 5 + i * 3, j;
             int can = lv < max && p->shards >= cost;
             uint8_t bg = i == sel ? BLUE : BLACK;
-            scr_fill(30, y, 48, 3, ' ', ATTR(GRAY, bg));
+            scr_fill(30, y, 48, 2, ' ', ATTR(GRAY, bg));
             snprintf(t, sizeof t, "%d %s", i + 1, UPGRADES[i].name);
             scr_put(31, y, t, ATTR(can ? WHITE : GRAY, bg));
             for (j = 0; j < max; j++) scr_putc(52 + j * 2, y, j < lv ? 0xFE : 0xFA, ATTR(j < lv ? YELLOW : DGRAY, bg));
@@ -296,10 +296,22 @@ static void camp(Player *p)
             ui_button(30, y, 48, 100 + i);
             ui_button(30, y + 1, 48, 100 + i);
         }
+        {                                              /* and one that never ends, for a player with everything */
+            int y = 5 + NUPGRADES * 3, open = heart_open(p), cost = heart_cost(p->heart), can = open && p->shards >= cost && p->heart < HEART_MAX;
+            uint8_t bg = sel == NUPGRADES ? BLUE : BLACK;
+            scr_fill(30, y, 48, 2, ' ', ATTR(GRAY, bg));
+            snprintf(t, sizeof t, "%d Prism Heart", NUPGRADES + 1);
+            scr_put(31, y, t, ATTR(can ? WHITE : open ? GRAY : DGRAY, bg));
+            if (p->heart) { snprintf(t, sizeof t, "level %d", p->heart); scr_put(52, y, t, ATTR(YELLOW, bg)); }
+            scr_put(33, y + 1, open ? "+2 maximum health, as often as you like" : "Opens when the four above are maxed", ATTR(open ? GRAY : DGRAY, bg));
+            if (open) { snprintf(t, sizeof t, "%5d \x04", cost); scr_put(70, y, t, ATTR(can ? YELLOW : DGRAY, bg)); }
+            ui_button(30, y, 48, 100 + NUPGRADES);
+            ui_button(30, y + 1, 48, 100 + NUPGRADES);
+        }
         snprintf(t, sizeof t, "Health %d   Ruby power %d   Spells known %d of %d", player_max_hp(p), player_ruby_power(p), player_spells(p), NSPELLS);
         scr_put(30, 21, t, ATTR(GRAY, BLACK));
         ui_ticker(23);
-        ui_footer("~1 ~2 ~3 ~4 buy   ~Up/~Down choose   ~Enter buy   ~Q back to the map");
+        ui_footer("~1 ~2 ~3 ~4 ~5 buy   ~Up/~Down choose   ~Enter buy   ~Q back to the map");
         scr_flush();
         k = term_key(ui_tick_left(&anim, 90));
         fx_poll();
@@ -318,10 +330,18 @@ static void camp(Player *p)
             if (sel != id - 100) { sel = id - 100; continue; }
             k = KEY_ENTER;
         }
-        if (k == KEY_UP) sel = (sel + NUPGRADES - 1) % NUPGRADES;
-        else if (k == KEY_DOWN) sel = (sel + 1) % NUPGRADES;
-        else if (k >= '1' && k <= '0' + NUPGRADES) { sel = k - '1'; k = KEY_ENTER; }
-        if (k == KEY_ENTER || k == ' ') {
+        if (k == KEY_UP) sel = (sel + NUPGRADES) % (NUPGRADES + 1);
+        else if (k == KEY_DOWN) sel = (sel + 1) % (NUPGRADES + 1);
+        else if (k >= '1' && k <= '1' + NUPGRADES) { sel = k - '1'; k = KEY_ENTER; }
+        if ((k == KEY_ENTER || k == ' ') && sel == NUPGRADES) {
+            int cost = heart_cost(p->heart);
+            if (heart_open(p) && p->shards >= cost && p->heart < HEART_MAX) {
+                p->shards -= cost;
+                p->heart++;
+                player_save(p);
+                fx_sfx(SFX_SPECIAL, 0);
+            } else fx_sfx(SFX_BAD, 0);
+        } else if (k == KEY_ENTER || k == ' ') {
             int lv = p->up[sel], cost = upgrade_cost(sel, lv);
             if (lv < UPGRADES[sel].max && p->shards >= cost) {
                 p->shards -= cost;

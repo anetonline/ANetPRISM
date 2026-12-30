@@ -85,6 +85,7 @@ Lose, and you keep the shards you collected. Spend them at **camp**:
 | Ruby Edge | +1 damage per Ruby, Firebolt +2 |
 | Sapphire Skin | start each battle with +6 shield |
 | Spark Well | start each battle with +1 spark |
+| Prism Heart | +2 maximum health, with no last level; opens when the other four are maxed |
 
 Beat the Hueless King and **Prism+** begins: the journey again, harder,
 with every spell known and your upgrades kept. Career points grow faster

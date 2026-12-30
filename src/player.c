@@ -141,6 +141,7 @@ int player_load(Player *p, const char *name)
             else { strcpy(parsed.name,v); seen_name=1; }
         }
         I("stage", stage); I("tier", tier); L("career", career); L("shards", shards);
+        I("prism_heart", heart);
         I("up_vitality", up[UP_VITALITY]); I("up_edge", up[UP_EDGE]); I("up_ward", up[UP_WARD]); I("up_well", up[UP_WELL]);
         L("wins", wins); L("losses", losses); L("battles", battles);
         L("gauntlet_best", gauntlet_best); I("gauntlet_wave", gauntlet_wave);
@@ -159,6 +160,7 @@ int player_load(Player *p, const char *name)
     if(bad || !seen_name || !seen_stage || !seen_career || !seen_last) return -1;
     /* Do not silently normalize persisted progress. Invalid ranges fail closed. */
     if(parsed.stage<0 || parsed.stage>NSTAGES || parsed.tier<0 || parsed.shards<0) return -1;
+    if(parsed.heart<0 || parsed.heart>HEART_MAX) return -1;
     {int i; for(i=0;i<NUPGRADES;i++) if(parsed.up[i]<0 || parsed.up[i]>UPGRADES[i].max) return -1;}
     *p=parsed;
     return 1;
@@ -390,14 +392,14 @@ int player_save(const Player *p)
     file_for(p->name, path, sizeof path, "ply");
     snprintf(text, sizeof text,
              "name=%s\nstage=%d\ntier=%d\ncareer=%ld\nshards=%ld\n"
-             "up_vitality=%d\nup_edge=%d\nup_ward=%d\nup_well=%d\n"
+             "up_vitality=%d\nup_edge=%d\nup_ward=%d\nup_well=%d\nprism_heart=%d\n"
              "wins=%ld\nlosses=%ld\nbattles=%ld\ngauntlet_best=%ld\ngauntlet_wave=%d\n"
              "daily_date=%ld\ndaily_score=%ld\ndaily_best=%ld\ndaily_done=%d\n"
              "pref_mouse=%d\npref_sound=%d\npref_music=%d\npref_ticker=%d\n"
              "pref_color=%d\n"
              "first_seen=%ld\nlast_seen=%ld\n",
              p->name, p->stage, p->tier, p->career, p->shards,
-             p->up[UP_VITALITY], p->up[UP_EDGE], p->up[UP_WARD], p->up[UP_WELL],
+             p->up[UP_VITALITY], p->up[UP_EDGE], p->up[UP_WARD], p->up[UP_WELL], p->heart,
              p->wins, p->losses, p->battles, p->gauntlet_best, p->gauntlet_wave,
              p->daily_date, p->daily_score, p->daily_best, p->daily_done,
              p->pref_mouse, p->pref_sound, p->pref_music, p->pref_ticker,
