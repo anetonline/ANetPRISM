@@ -70,7 +70,7 @@ void fx_detect(void)
         /* the CTerm feature list means SyncTERM 1.1 or later, which ignores
          * an APC it doesn't know: ask which SyncTERM this is */
         if (g_caps.ctda) term_ctl(APC "VER" ST);
-        if (g_caps.ctda) term_ctl("\x1b[16t");       /* the character cell in pixels, for PRISM HD */
+        if (g_caps.ctda) term_ctl("\x1b[=3n\x1b[16t");       /* the character cell in pixels, for PRISM HD: SyncTERM 1.10 answers only the first */
         collect(300);                                  /* the MIDI and version answers come after */
     }
 }

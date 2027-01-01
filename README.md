@@ -5,7 +5,7 @@
 
 
 
-# ANetPRISM 1.2.1
+# ANetPRISM 1.3.0
 
 > **"Accept no Prismitations"** - Codefenix, ConstructiveChaos BBS
 
@@ -54,6 +54,13 @@ Windows, FreeBSD and macOS.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.3.0
+
+- **The Prism Heart**, a new upgrade in the camp. It opens when the other four are
+  maxed and has no last level, so shards are always good for something. Each level
+  adds 2 health, in the Story only. Thanks to Deuce, SyncTERM's author, for asking.
+- HD now works in SyncTERM 1.10a too.
 
 ## What's new in 1.2.1
 
