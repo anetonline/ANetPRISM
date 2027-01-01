@@ -404,7 +404,7 @@ int battle_run(Player *p, BattleSetup *bs)
 #ifdef APR_TESTING
             else if (c == '!') {                 /* test builds only: play the hint */
                 int x1, y1, x2, y2;
-                if (board_find_move(&b->pl.b, &x1, &y1, &x2, &y2)) { mv.kind = MV_SWAP; mv.x1 = x1; mv.y1 = y1; mv.x2 = x2; mv.y2 = y2; r = MV_SWAP; }
+                if (board_find_move(&b->pl.b, &x1, &y1, &x2, &y2)) { mv.kind = MV_SWAP; mv.x1 = x1; mv.y1 = y1; mv.x2 = x2; mv.y2 = y2; r = MV_SWAP; b->eward = 0; damage_enemy(b, 1, NULL); }   /* always earns something to keep */
             } else if (c == '~' || c == 'Z') b->ehp = 0;      /* test builds only: win (z: for X keymaps) */
 #endif
             else if (c == 'H') { if (board_find_move(&b->pl.b, &b->pl.h1x, &b->pl.h1y, &b->pl.h2x, &b->pl.h2y)) b->pl.hint = 1; }
