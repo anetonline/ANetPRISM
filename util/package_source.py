@@ -1,7 +1,7 @@
 """Build a self-contained source ZIP from an explicit non-data allowlist."""
 import pathlib,sys,zipfile
 root=pathlib.Path(__file__).resolve().parent.parent
-names=['CMakeLists.txt','README.md','install-xtrn.ini','LICENSE','FILE_ID.DIZ','.gitignore','.gitattributes','src','tests','docs','tools','util','cmake','patches','third_party','.github']
+names=['CMakeLists.txt','README.md','install-xtrn.ini','LICENSE','THIRD-PARTY.txt','FILE_ID.DIZ','.gitignore','.gitattributes','src','tests','docs','tools','util','cmake','patches','third_party','.github']
 with zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED) as archive:
  for name in names:
   path=root/name

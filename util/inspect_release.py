@@ -29,7 +29,7 @@ for archive in sorted(release.iterdir()):
   digest=hashlib.sha256(hits[0][1]).hexdigest();assert digest==manifest[binary],(archive.name,digest,manifest[binary])
   for n in files:
    parts=pathlib.PurePosixPath(n).parts
-   assert n=='FILE_ID.DIZ' or len(parts)==2 and parts[1] in (name,'README.md','LICENSE','FILE_ID.DIZ','install-xtrn.ini') or len(parts)==3 and parts[1]=='docs' and (parts[2].endswith('.md') or parts[2]=='OPENDOORS-LICENSE.txt'),n
+   assert n=='FILE_ID.DIZ' or len(parts)==2 and parts[1] in (name,'README.md','LICENSE','THIRD-PARTY.txt','FILE_ID.DIZ','install-xtrn.ini') or len(parts)==3 and parts[1]=='docs' and (parts[2].endswith('.md') or parts[2]=='OPENDOORS-LICENSE.txt'),n
   report.update(qualified_binary=binary,binary_sha256=digest,exact_native_qualified_bytes=True)
  reports.append(report)
 assert len(reports)==len(manifest)+1,len(reports)  # every listed program, plus the source

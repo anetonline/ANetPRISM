@@ -75,14 +75,33 @@ static void tidy(const char *in, char *out, size_t n)
     out[j] = 0;
 }
 
-/* looks up real -> shown; *taken_by_other set if any other caller shows `cand` */
+/* the list, for reading; bad: it is there and can't be read, and then nobody is
+ * asked again or given a name that may be somebody's */
+static int s_bad_list;
+static FILE *open_names(int *bad)
+{
+    int i;
+    FILE *f;
+    for (i = 0; !(f = fopen(NAMES_PATH, "r")) && errno != ENOENT && i < 20; i++) nap(50);
+    *bad = !f && errno != ENOENT;
+    if (*bad) s_bad_list = 1;
+    return f;
+}
+static void list_busy(void)
+{
+    od_printf("\r\n\r\n  The list of players can't be opened right now. Please try again in a moment.\r\n");
+    nap(1500);
+    od_exit(0, FALSE);
+}
+
+/* -1: the list can't be read.  Looks up real -> shown; *taken_by_other set if any other caller shows `cand` */
 static int lookup(const char *real, char *shown, size_t n, const char *cand, int *taken_by_other)
 {
-    FILE *f = fopen(NAMES_PATH, "r");
+    int found = 0, bad;
+    FILE *f = open_names(&bad);
     char line[200];
-    int found = 0;
-    if (taken_by_other) *taken_by_other = 0;
-    if (!f) return 0;
+    if (taken_by_other) *taken_by_other = bad;
+    if (!f) return bad ? -1 : 0;
     while (fgets(line, sizeof line, f)) {
         char *tab = strchr(line, '\t');
         line[strcspn(line, "\r\n")] = 0;
@@ -91,6 +110,7 @@ static int lookup(const char *real, char *shown, size_t n, const char *cand, int
         if (!strcmp(line, real)) { if (shown) snprintf(shown, n, "%s", tab + 1); found = 1; }
         else if (cand && taken_by_other && ieq(tab + 1, cand)) *taken_by_other = 1;
     }
+    if (ferror(f)) { found = -1; if (taken_by_other) *taken_by_other = 1; }
     fclose(f);
     return found;
 }
@@ -156,13 +176,16 @@ static int ask(const NamesHooks *h, const char *alias, const char *real)
 void names_choose(const NamesHooks *h, char *out, size_t outsize)
 {
     char real[64], alias[64], shown[64];
-    int locked;
+    int locked, i;
     tidy(od_control.user_name, real, sizeof real);
     tidy(od_control.user_handle, alias, sizeof alias);
     if (!real[0]) snprintf(real, sizeof real, "%s", alias[0] ? alias : "Player");
 
     (void)apr_directory("data");
-    if (lookup(real, shown, sizeof shown, NULL, NULL) && shown[0]) {     /* asked before */
+    shown[0] = 0;
+    i = lookup(real, shown, sizeof shown, NULL, NULL);
+    if (i < 0) { list_busy(); return; }
+    if (i && shown[0]) {                                 /* asked before */
         snprintf(out, outsize, "%s", shown);
         return;
     }
@@ -184,7 +207,10 @@ void names_choose(const NamesHooks *h, char *out, size_t outsize)
     locked = lock_names();
     {
         char again[64];
-        if (lookup(real, again, sizeof again, NULL, NULL) && again[0]) snprintf(shown, sizeof shown, "%s", again);
+        again[0] = 0;
+        i = lookup(real, again, sizeof again, NULL, NULL);
+        if (i < 0 || s_bad_list) { if (locked) unlock_names(); list_busy(); return; }
+        if (i && again[0]) snprintf(shown, sizeof shown, "%s", again);
         else {
             remember(real, shown);
             if (strcmp(shown, real) && h->in_use && h->in_use(real) && h->migrate) h->migrate(real, shown);

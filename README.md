@@ -7,7 +7,7 @@
 
 
 
-# ANetPRISM 1.3.0
+# ANetPRISM 1.3.1
 
 > **"Accept no Prismitations"** - Codefenix, ConstructiveChaos BBS
 
@@ -56,6 +56,13 @@ Windows, FreeBSD and macOS.
   ticker while you play.
 - **InterBBS scores** through the A-Net Score Hub: career, today's Daily
   Prism and the Gauntlet, with each player's BBS beside their name.
+
+## What's new in 1.3.1
+
+- If the list of players can't be read, the game says so and asks to try again,
+  instead of taking the caller for somebody new.
+- The package now lists the licenses of the libraries built into the program, in
+  `THIRD-PARTY.txt`.
 
 ## What's new in 1.3.0
 
